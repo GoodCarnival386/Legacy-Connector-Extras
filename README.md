@@ -30,6 +30,8 @@ and is checked against this table by a unit test.
 | `tetra_cloaks` | While a progress mod using Databank still hides an item, the Tetra material made from it is hidden too: its name, workbench stats and tooltips read as obfuscated text until the item is revealed. Client only. Needs a game restart. | Tetra, Databank | on |
 | `tetra_legacy_model_type` | Lets Tetra read the older part model type `static` that some Tetra add-ons' data still uses (their parts failed to load otherwise). Needs a game restart. | Tetra | on |
 | `tinkers_metals` | Adds Tinkers' Construct 1.7.10 tool materials for other mods' tool-worthy metals and gems (legacy ore dictionary and modern `x_ingot` items), through Tinkers' own IMC messages: parts from the ingot, casting and smeltery melting where a molten fluid of the metal exists. Off by default (Tinkers keeps only its own materials). Needs a game restart. | Tinkers' Construct 1.7.10 | off |
+| `machine_recipes` | Legacy crushers (Thermal Expansion's Pulverizer, RotaryCraft's Grinder) learn what the others crush, and alloy smelters (Thermal Expansion's Induction Smelter) the others' alloys, with their own mod's items as outputs; Thermal Expansion's ore rules also cover ores registered after it. Ore processing stays each mod's own. Needs a game restart. | Thermal Expansion or RotaryCraft (1.7.10) | on |
+| `create_machine_recipes` | Create's crushing wheels and heated mixer learn the legacy machines' crushing and alloy recipes (and the ore dictionary's ore/ingot to dust rules), where Create has no recipe for that input or output. Needs a game restart. | Create | on |
 <!-- features:end -->
 
 **Status:** early. Every feature compiles and its unit tests pass, but none has been tested in a game yet.

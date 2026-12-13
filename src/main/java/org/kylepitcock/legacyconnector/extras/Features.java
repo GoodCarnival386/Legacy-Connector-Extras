@@ -12,7 +12,9 @@ public final class Features {
             new org.kylepitcock.legacyconnector.extras.tetra.traits.TetraTraitsFeature(),
             new org.kylepitcock.legacyconnector.extras.tetra.cloaks.TetraCloaksFeature(),
             new org.kylepitcock.legacyconnector.extras.tetra.TetraModelTypesFeature(),
-            new org.kylepitcock.legacyconnector.extras.tinkers.TinkersMetalsFeature());
+            new org.kylepitcock.legacyconnector.extras.tinkers.TinkersMetalsFeature(),
+            new org.kylepitcock.legacyconnector.extras.machines.MachineRecipesFeature(),
+            new org.kylepitcock.legacyconnector.extras.create.CreateMachineRecipesFeature());
 
     private Features() {}
 
