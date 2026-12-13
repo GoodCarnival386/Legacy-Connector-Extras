@@ -18,19 +18,22 @@ depends on it unless a feature below says so.
 
 ## Features
 
-No features are included yet; the first ones are being moved over from work by maxgamer134. Planned (not available yet, not in the table):
-
-- Tetra materials for other mods' metals, gems and stones
-- Tinkers' Construct 1.7.10 materials from other mods' metals
-- Shared machine recipes (alloying and crushing across Thermal Expansion, RotaryCraft, Ender IO, Tinkers' smeltery and Create)
-- Thaumcraft 4 and 6 shared content, one mod in two versions
-
-Each feature will get a row here: what it changes, its config key and its default. The table is checked against the code by a unit test.
+Only metal and gem materials of modern-style items are available so far; the rest is planned (see below). Every feature has its own switch
+and is checked against this table by a unit test.
 
 <!-- features:start -->
 | Config key | What it changes | Needs mods | Default |
 | --- | --- | --- | --- |
+| `tetra_materials` | Adds Tetra materials (with hand-tuned stats, tint and names) for other mods' metals and gems, found as items named `x_ingot` / `x_gem`. Metals Tetra already has are left alone. Needs a game restart. | Tetra | on |
 <!-- features:end -->
+
+Not available yet, and why: [docs/api-requests.md](docs/api-requests.md) lists what Legacy Connector's addon API still has to offer.
+
+- Tetra materials and Tinkers' Construct 1.7.10 materials for metals that old mods only list in the legacy ore dictionary
+- Shared machine recipes (alloying and crushing across Thermal Expansion, RotaryCraft, Ender IO, Tinkers' smeltery and Create)
+- Thaumcraft 4 and 6 shared content, one mod in two versions (needs loader-level access, see [docs/feasibility.md](docs/feasibility.md))
+
+The tuning of the Tetra materials is explained in [docs/Tetra-Material-Tuning.md](docs/Tetra-Material-Tuning.md).
 
 ## Turning features on and off
 
@@ -59,5 +62,5 @@ The API jar is only compiled against, never bundled. `./gradlew test` runs the c
 
 ## Credits and license
 
-Carried-over features come from work by [maxgamer134](https://github.com/maxgamer134) (MIT), credited per feature above and in the file headers.
+The Tetra materials feature, its stats table and the tuning guide are carried over from work by [maxgamer134](https://github.com/maxgamer134) (MIT), credited in the file headers.
 Legacy Connector by KyleBeep. Extras is MIT licensed, see `LICENSE`.

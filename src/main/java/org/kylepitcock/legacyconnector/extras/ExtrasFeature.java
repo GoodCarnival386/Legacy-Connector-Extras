@@ -28,6 +28,12 @@ public interface ExtrasFeature {
         return true;
     }
 
+    /**
+     * Offers generated data or resource packs ({@code AddPackFindersEvent}, once per pack type). Called only when the feature is active.
+     * Config values are readable here: the config loads before the pack repositories are built.
+     */
+    default void addPacks(net.neoforged.neoforge.event.AddPackFindersEvent event) {}
+
     /** Called once at LOAD_COMPLETE when the feature is enabled and its required mods are present; never called otherwise. */
     default void onLegacyLoadComplete() {}
 }
