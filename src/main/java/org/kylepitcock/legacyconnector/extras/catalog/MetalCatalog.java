@@ -26,11 +26,14 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * The metals and gems the mods of a pack bring: modern items named {@code x_ingot}, {@code ingot_x}, {@code x_gem}, {@code gem_x}, each metal
- * holding every mod's item of that name (minecraft's own left out), with stats from the tier of a tool of that metal and a colour from its texture.
+ * The metals and gems the mods of a pack bring: modern items named {@code x_ingot}, {@code ingot_x}, {@code x_gem}, {@code gem_x}, and (with Legacy
+ * Connector's API 0.4, {@link LegacyMetals}) the legacy ore dictionary names {@code ingotX} / {@code gemX} and Tinkers' Construct 1.7.10 materials;
+ * each metal holds every mod's item of that name (minecraft's own left out), with stats from a legacy tool material, the tier of a tool of that
+ * metal or a Tinkers material, and a colour from its texture.
  *
- * <p>Based on {@code MetalCatalog} of maxgamer134's Legacy Connector fork (MIT), reduced to what the public addon API allows: the original also read
- * the legacy ore dictionary, 1.7.10 {@code ToolMaterial}s and Tinkers' materials through the shim, which is listed in docs/api-requests.md.
+ * <p>Based on {@code MetalCatalog} of maxgamer134's Legacy Connector fork (MIT), adapted to the public addon API: the original read the legacy ore
+ * dictionary, tool materials and Tinkers' materials through the shim; here they come through {@code LegacyOreDictionary}, {@code LegacyToolMaterials}
+ * and Tinkers' own registry by name. Not carried over: Tinkers' Construct 1.12.2 materials (the fork read them through its own loader relocation).
  */
 public final class MetalCatalog {
     private static final Logger LOG = LoggerFactory.getLogger("LegacyConnectorExtras/MetalCatalog");
@@ -60,10 +63,16 @@ public final class MetalCatalog {
 
     public static final class Metal {
         public final String name;
-        public final boolean gem;
+        public boolean gem;
+        /** What the items are: "ingot", "gem", or "other" (wood, slime, paper: Tinkers' non-metal materials). */
+        public String kind = "other";
         public final Set<Item> items = new LinkedHashSet<>();
+        /** Textures legacy items name for themselves (1.7.10 icons), read when the item has no model of its own. */
+        final List<java.util.function.Supplier<byte[]>> legacyIcons = new java.util.ArrayList<>();
         public Stats stats;
         public Integer color;
+        /** Traits the source mod gives the material (Tinkers: reinforced levels, stonebound (negative: jagged), ability name, source), by name. */
+        public final Map<String, String> traits = new java.util.LinkedHashMap<>();
 
         Metal(String name, boolean gem) {
             this.name = name;
@@ -76,10 +85,21 @@ public final class MetalCatalog {
         }
     }
 
-    /** Every metal and gem found now (name -> metal, sorted). */
+    /** Every metal and gem found now, Tinkers' materials left out (name -> metal, sorted). */
     public static Map<String, Metal> collect() {
+        return collect(false);
+    }
+
+    /**
+     * Every metal and gem found now (a fresh map, name -> metal, sorted). {@code tinkers}: include Tinkers' Construct 1.7.10's materials (they
+     * come first and keep their own stats). The legacy sources need Legacy Connector's API 0.4; with an older one only modern items are found.
+     */
+    public static Map<String, Metal> collect(boolean tinkers) {
         Map<String, Metal> found = new TreeMap<>();
+        boolean legacy = LegacyMetals.available();
         try {
+            if (legacy && tinkers) LegacyMetals.fromTinkers(found);
+            if (legacy) LegacyMetals.fromOreDictionary(found);
             fromRegistry(found);
         } catch (RuntimeException | LinkageError e) {
             LOG.warn("Could not collect the pack's metals", e);
@@ -88,15 +108,28 @@ public final class MetalCatalog {
         for (Metal m : found.values()) {
             m.items.removeIf(i -> BuiltInRegistries.ITEM.getKey(i).getNamespace().equals("minecraft"));
             if (m.items.isEmpty()) continue;
-            m.stats = stats(m);
+            if (m.stats == null) m.stats = stats(m, legacy);
+            m.kind = legacy ? LegacyMetals.kind(m) : m.gem ? "gem" : "ingot";
+            if (!m.kind.equals("other")) m.gem = m.kind.equals("gem");
             out.put(m.name, m);
         }
         return out;
     }
 
-    /** Whether the metal has real tool stats (a modern tier, not the defaults guessed for a plain ingot) of at least iron's durability. */
+    /**
+     * Whether the metal is worth a tool material of its own: an ingot or gem with real tool stats (a legacy tool material, a modern tier or a
+     * Tinkers material, not the defaults guessed for a plain ingot) of at least iron's durability.
+     */
     public static boolean toolWorthy(Metal m) {
-        return m.stats != null && !m.stats.source().startsWith("default") && m.stats.uses() >= MIN_TOOL_USES;
+        return m.stats != null && !m.kind.equals("other") && !m.stats.source().startsWith("default") && m.stats.uses() >= MIN_TOOL_USES;
+    }
+
+    /** The metal of that name in {@code found}, created when absent; null when the name is invalid or names a metal of the other kind (gem/ingot). */
+    public static Metal metal(Map<String, Metal> found, String name, boolean gem) {
+        if (!VALID.matcher(name).matches()) return null;
+        Metal m = found.get(name);
+        if (m == null) found.put(name, m = new Metal(name, gem));
+        return m.gem == gem ? m : null;
     }
 
     private static void fromRegistry(Map<String, Metal> found) {
@@ -116,16 +149,16 @@ public final class MetalCatalog {
                 gem = p.group(1).equals("gem");
             } else continue;
             if (name.startsWith("raw_") || name.contains("nugget") || name.contains("block") || name.contains("dust")) continue;
-            if (!VALID.matcher(name).matches()) continue;
-            Metal m = found.get(name);
-            if (m == null) found.put(name, m = new Metal(name, gem));
-            if (m.gem == gem) m.items.add(item);
+            Metal m = metal(found, name, gem);
+            if (m != null) m.items.add(item);
         }
     }
 
     // ------------------------------------------------------------------ stats
 
-    static Stats stats(Metal m) {
+    static Stats stats(Metal m, boolean legacy) {
+        Stats tool = legacy ? LegacyMetals.toolMaterial(m) : null;
+        if (tool != null) return tool;
         Stats modern = modernTier(m);
         if (modern != null) return modern;
         return m.gem ? new Stats(800, 7.0F, 2.0F, 12, "iron", "default gem") : new Stats(180, 5.0F, 1.0F, 13, "iron", "default metal");
@@ -174,8 +207,17 @@ public final class MetalCatalog {
         else if (tag.contains("diamond")) level = "diamond";
         else if (tag.contains("netherite")) level = "netherite";
         else level = tier.getUses() >= 2000 ? "netherite" : tier.getUses() >= 1000 ? "diamond" : tier.getUses() >= 200 ? "iron" : "stone";
-        String note = tier.getUses() > UNBREAKABLE_USES ? ", unbreakable" : "";
-        return new Stats(uses(tier.getUses(), level), tier.getSpeed(), tier.getAttackDamageBonus(), tier.getEnchantmentValue(), level, source + note);
+        return new Stats(uses(tier.getUses(), level), tier.getSpeed(), tier.getAttackDamageBonus(), tier.getEnchantmentValue(), level, source + unbreakableNote(tier.getUses()));
+    }
+
+    /** Marks a source whose own uses were "unbreakable" (Tetra gives such a material the Unbreaking trait). */
+    static String unbreakableNote(int uses) {
+        return uses > UNBREAKABLE_USES ? ", unbreakable" : "";
+    }
+
+    /** 1.7.10's harvest level as a tier name (0 wood, 1 stone, 2 iron, 3 diamond, 4 and up netherite). */
+    static String level(int harvest) {
+        return harvest <= 0 ? "wood" : harvest == 1 ? "stone" : harvest == 2 ? "iron" : harvest == 3 ? "diamond" : "netherite";
     }
 
     // ------------------------------------------------------------------ colour
@@ -193,6 +235,15 @@ public final class MetalCatalog {
                 if (avg != null) return m.color = avg;
             } catch (RuntimeException | LinkageError ignored) {
                 // next item
+            }
+        }
+        for (var icon : m.legacyIcons) {
+            try {
+                byte[] png = icon.get();
+                Integer avg = png == null ? null : average(png);
+                if (avg != null) return m.color = avg;
+            } catch (RuntimeException | LinkageError ignored) {
+                // next icon
             }
         }
         int h = m.name.hashCode();
@@ -214,7 +265,10 @@ public final class MetalCatalog {
         return null;
     }
 
-    /** A file of any installed mod (assets are read from the mod files, so this works on a dedicated server too). */
+    /**
+     * A file of any installed mod (assets are read from the mod files, so this works on a dedicated server too); for an asset of a hosted
+     * legacy mod ({@code assets/<its id>/...}), its own jar through its class loader.
+     */
     static byte[] read(String path) {
         for (var info : ModList.get().getModFiles()) {
             try {
@@ -224,7 +278,7 @@ public final class MetalCatalog {
                 // not in this file
             }
         }
-        return null;
+        return LegacyMetals.available() ? LegacyMetals.readLegacy(path) : null;
     }
 
     static Integer average(byte[] png) {

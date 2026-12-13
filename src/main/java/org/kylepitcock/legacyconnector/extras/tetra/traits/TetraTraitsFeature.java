@@ -11,8 +11,8 @@ import org.kylepitcock.legacyconnector.extras.tetra.TetraPack;
  * {@code tetra_extra_materials} carry these effects where the tuning or the hand-tuned table gives them; with it off they keep only Tetra's own.
  *
  * <p>Carried over from maxgamer134's Legacy Connector fork (MIT): {@code TetraTraits}, {@code EnergizedTools}, {@code EnergyDurability} and the
- * mixin {@code ItemStackEnergyDurabilityMixin}. Not carried over: the traits the fork read from Tinkers' materials (reinforced, stonebound, abilities)
- * and {@code SourceSpecials}; they need the Tinkers material data that the API 0.4 step reads.
+ * mixin {@code ItemStackEnergyDurabilityMixin}; with Legacy Connector's API 0.4 also the traits read from Tinkers' Construct 1.7.10 materials
+ * (stonebound, jagged, holy) and {@code SourceSpecials}.
  */
 public final class TetraTraitsFeature implements ExtrasFeature {
     @Override

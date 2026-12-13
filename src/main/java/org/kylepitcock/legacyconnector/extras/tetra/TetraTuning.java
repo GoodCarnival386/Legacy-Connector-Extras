@@ -67,7 +67,7 @@ final class TetraTuning {
     }
 
     /** Rebalances the generated material, adds its traits and picks its texture variant. */
-    static void apply(String name, MetalCatalog.Stats s, String category, boolean ownTraits, JsonObject o) {
+    static void apply(String name, MetalCatalog.Stats s, String category, boolean ownTraits, java.util.Map<String, String> traits, JsonObject o) {
         Anchor a = anchor(category, s.level());
         // mod materials are meant to be worth the trip: a little above Tetra's own of the same level (more uses, half a point of
         // damage, a step of speed). Only end-game (netherite-level) materials may go far past Tetra's best.
@@ -109,13 +109,32 @@ final class TetraTuning {
         } else if (s.level().equals("netherite") && s.uses() >= a.uses && !category.equals("stone")) {
             effects.addProperty("armorPenetration", 25);
         }
+        // the source mod's own traits that Tetra has an effect for (Tinkers' reinforced is Unbreaking; Writable/Thaumic an extra modifier)
+        int lv = endgame ? 2 : 1;
+        if (traits != null) {
+            int reinforced = intOf(traits.get("reinforced"));
+            if (reinforced > 0 && !effects.has("unbreaking")) effects.addProperty("unbreaking", Math.min(3, reinforced));
+            String ability = traits.getOrDefault("ability", "").toLowerCase(Locale.ROOT);
+            if (ability.contains("writable") || ability.contains("thaumic")) {
+                o.addProperty("integrityGain", (o.has("integrityGain") ? o.get("integrityGain").getAsInt() : 0) + 1);
+            }
+            if (ability.contains("tasty")) effects.addProperty("satiating", 1);
+        }
         if (ownTraits) {
             // energy tools (their own mod made them unbreakable because energy paid their wear) and flux or energy metals hold Forge Energy
-            if (s.source().contains("unbreakable") || ENERGY.matcher(n).matches()) effects.addProperty(OwnEffects.ENERGIZED, endgame ? 2 : 1);
+            if (s.source().contains("unbreakable") || ENERGY.matcher(n).matches()) effects.addProperty(OwnEffects.ENERGIZED, lv);
+            if (traits != null) {
+                // Tinkers' stonebound (mines faster as it wears; negative: jagged, hits harder as it wears) and Holy (Smiting)
+                float stonebound = floatOf(traits.get("stonebound"));
+                if (stonebound > 0) effects.addProperty(OwnEffects.STONEBOUND, Math.max(1, Math.round(stonebound)));
+                else if (stonebound < 0) effects.addProperty(OwnEffects.JAGGED, Math.max(1, Math.round(-stonebound)));
+                if (traits.getOrDefault("ability", "").toLowerCase(Locale.ROOT).contains("holy")) effects.addProperty(OwnEffects.SMITING, lv);
+            }
             // only words with one clear meaning: anything else stays without a name trait
             String key = FROST.matcher(n).matches() ? OwnEffects.FROSTBITE : RADIANT.matcher(n).matches() ? OwnEffects.IRRADIATED
                     : HOLY.matcher(n).matches() ? OwnEffects.SMITING : BLOOD.matcher(n).matches() ? OwnEffects.VAMPIRIC : null;
-            if (key != null && !effects.has(key)) effects.addProperty(key, endgame ? 2 : 1);
+            if (key != null && !effects.has(key)) effects.addProperty(key, lv);
+            SourceSpecials.apply(traits, effects);
         }
         if (effects.size() > 0) o.add("effects", effects);
         if (improvements.size() > 0) o.add("improvements", improvements);
@@ -135,6 +154,22 @@ final class TetraTuning {
     private static final Pattern RADIANT = Pattern.compile(".*(uranium|plutonium|thorium).*");
     private static final Pattern HOLY = Pattern.compile(".*(silver|holy|blessed).*");
     private static final Pattern BLOOD = Pattern.compile(".*(blood|vampir).*");
+
+    private static int intOf(String v) {
+        try {
+            return v == null ? 0 : Math.round(Float.parseFloat(v));
+        } catch (NumberFormatException e) {
+            return 0;
+        }
+    }
+
+    private static float floatOf(String v) {
+        try {
+            return v == null ? 0 : Float.parseFloat(v);
+        } catch (NumberFormatException e) {
+            return 0;
+        }
+    }
 
     /** A gem's socket (as Tetra's socket_diamond, socket_emerald): the gem's own first effect, else extra attack damage as a diamond socket. */
     static JsonObject socket(JsonObject gem, String name, String hex, boolean high) {

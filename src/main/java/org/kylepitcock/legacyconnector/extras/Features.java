@@ -23,7 +23,16 @@ public final class Features {
         return false;
     }
 
-    /** Whether the feature is switched on in the config, the master switch is on, and its required mods are installed. */
+    /** Whether a hosted legacy mod of that id (NeoForge id or the id it declared) runs: 1.7.10 and 1.12.2 mods are not in NeoForge's mod list. */
+    private static boolean legacyLoaded(String id) {
+        try {
+            return org.kylepitcock.legacyconnector.api.LegacyApi.isLoaded(id);
+        } catch (RuntimeException | LinkageError e) {
+            return false;
+        }
+    }
+
+    /** Whether the feature is switched on in the config, the master switch is on, and its required mods are installed (modern or legacy). */
     public static boolean active(ExtrasFeature feature) {
         try {
             if (!ExtrasConfig.MASTER.get() || !ExtrasConfig.enabled(feature)) return false;
@@ -32,7 +41,7 @@ public final class Features {
         }
         ModList mods = ModList.get();
         for (String id : feature.requiredMods()) {
-            if (mods == null || !mods.isLoaded(id)) return false;
+            if (!(mods != null && mods.isLoaded(id)) && !legacyLoaded(id)) return false;
         }
         return true;
     }

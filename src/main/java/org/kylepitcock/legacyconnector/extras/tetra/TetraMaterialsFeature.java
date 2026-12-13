@@ -21,7 +21,8 @@ import org.kylepitcock.legacyconnector.extras.catalog.MetalCatalog.Metal;
  * The data pack itself is written by {@link TetraPack}, shared with {@link TetraExtraMaterialsFeature}.
  *
  * <p>Carried over from maxgamer134's Legacy Connector fork (MIT): {@code TetraMaterials}, adapted to the public addon API and a native data pack
- * ({@code AddPackFindersEvent}). Not carried over yet: materials from the legacy ore dictionary and Tinkers' materials (see docs/api-requests.md).
+ * ({@code AddPackFindersEvent}). With Legacy Connector's API 0.4 it also takes the legacy ore dictionary's ingots and gems, legacy tool materials and
+ * Tinkers' Construct 1.7.10's materials ({@code MetalCatalog}, {@code LegacyMetals}).
  */
 public final class TetraMaterialsFeature implements ExtrasFeature {
     static final String KEY = "tetra_materials";
@@ -54,13 +55,18 @@ public final class TetraMaterialsFeature implements ExtrasFeature {
     /** The metals and gems of the pack that get a material (Tetra's existing ones left out). */
     static List<Entry> collect(TetraPack.Existing existing) {
         List<Entry> out = new ArrayList<>();
-        for (Metal m : MetalCatalog.collect().values()) {
+        // with Legacy Connector's API 0.4 also the legacy ore dictionary's ingots and gems and Tinkers' Construct 1.7.10's materials
+        for (Metal m : MetalCatalog.collect(true).values()) {
             if (existing.keys().contains(m.name)) continue;
             String tuned = TetraStatsTable.category(m.name);
-            boolean hasRow = tuned != null && (tuned.equals("metal") || tuned.equals("gem") || tuned.equals("stone"));
-            if (!MetalCatalog.toolWorthy(m) && !hasRow) continue;
-            String category = STONE.matcher(m.name).matches() ? "stone" : m.gem ? "gem" : "metal";
-            if (hasRow) category = tuned; // the hand-reviewed category wins over the name guess
+            boolean hasRow = tuned != null && !m.kind.equals("other") && (tuned.equals("metal") || tuned.equals("gem") || tuned.equals("stone"));
+            // the tool-worthy ones, every Tinkers material whatever its durability (its own mod made it for tools), and hand-tuned ones
+            boolean tinkers = m.stats != null && m.stats.source().startsWith("Tinkers material");
+            if (!MetalCatalog.toolWorthy(m) && !tinkers && !hasRow) continue;
+            // stone for rocks (by name, whatever their item is), else metal or gem; other non-metals (Tinkers' wood, slime, paper) get none
+            String category = STONE.matcher(m.name).matches() ? "stone" : m.kind.equals("other") ? null : m.gem ? "gem" : "metal";
+            if (category == null) continue;
+            if (tuned != null && (tuned.equals("metal") || tuned.equals("gem") || tuned.equals("stone"))) category = tuned; // the hand-reviewed category wins
             m.items.removeIf(i -> existing.items().contains(BuiltInRegistries.ITEM.getKey(i).toString()));
             if (!m.items.isEmpty()) out.add(new Entry(m, category));
         }
@@ -86,7 +92,7 @@ public final class TetraMaterialsFeature implements ExtrasFeature {
         o.addProperty("magicCapacity", Math.max(20, Math.min(150, s.enchantability() * 6)));
         o.addProperty("toolLevel", "minecraft:" + s.level());
         o.addProperty("toolEfficiency", round(clamp(s.speed(), 1.0F, 30.0F)));
-        TetraTuning.apply(m.name, s, category, ownTraits, o);
+        TetraTuning.apply(m.name, s, category, ownTraits, m.traits, o);
         JsonObject tints = new JsonObject();
         String hex = String.format(Locale.ROOT, "%06x", MetalCatalog.color(m) & 0xFFFFFF);
         tints.addProperty("glyph", hex);
