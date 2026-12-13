@@ -36,4 +36,13 @@ public interface ExtrasFeature {
 
     /** Called once at LOAD_COMPLETE when the feature is enabled and its required mods are present; never called otherwise. */
     default void onLegacyLoadComplete() {}
+
+    /** NeoForge's {@code FMLCommonSetupEvent} (both sides), when the feature is active: register game-bus listeners here. */
+    default void commonSetup() {}
+
+    /** NeoForge's {@code FMLClientSetupEvent} (client only), when the feature is active. */
+    default void clientSetup() {}
+
+    /** NeoForge's {@code RegisterCapabilitiesEvent}, when the feature is active (registries are complete). */
+    default void registerCapabilities(net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent event) {}
 }

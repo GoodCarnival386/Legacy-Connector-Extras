@@ -6,9 +6,19 @@ import net.neoforged.fml.ModList;
 /** The registry of all features. Add a new feature here (and to the README table); {@code FeatureRegistryTest} checks both. */
 public final class Features {
     /** All features, in README order.  */
-    public static final List<ExtrasFeature> ALL = List.of(new org.kylepitcock.legacyconnector.extras.tetra.TetraMaterialsFeature());
+    public static final List<ExtrasFeature> ALL = List.of(
+            new org.kylepitcock.legacyconnector.extras.tetra.TetraMaterialsFeature(),
+            new org.kylepitcock.legacyconnector.extras.tetra.TetraExtraMaterialsFeature());
 
     private Features() {}
+
+    /** {@link #active(ExtrasFeature)} by config key (features that work together ask for each other this way); false for an unknown key. */
+    public static boolean active(String key) {
+        for (ExtrasFeature f : ALL) {
+            if (f.key().equals(key)) return active(f);
+        }
+        return false;
+    }
 
     /** Whether the feature is switched on in the config, the master switch is on, and its required mods are installed. */
     public static boolean active(ExtrasFeature feature) {

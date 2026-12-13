@@ -18,16 +18,17 @@ depends on it unless a feature below says so.
 
 ## Features
 
-Only metal and gem materials of modern-style items are available so far; the rest is planned (see below). Every feature has its own switch
+Tetra materials for modern-style metals and gems and for a reviewed list of other materials are available so far; the rest is planned (see below). Every feature has its own switch
 and is checked against this table by a unit test.
 
 <!-- features:start -->
 | Config key | What it changes | Needs mods | Default |
 | --- | --- | --- | --- |
 | `tetra_materials` | Adds Tetra materials (with hand-tuned stats, tint and names) for other mods' metals and gems, found as items named `x_ingot` / `x_gem`. Metals Tetra already has are left alone. Needs a game restart. | Tetra | on |
+| `tetra_extra_materials` | Adds Tetra materials for a hand-reviewed list of about 190 other mods' hides, scales, fibres, cloth (usable where Tetra takes string), bones, rods, woods, gems and stones, with Tetra-style part names ("Frostbitten hilt"). Items not in the game are skipped. Needs a game restart. | Tetra | on |
 <!-- features:end -->
 
-**Status:** early. `tetra_materials` compiles and its unit tests pass, but it has not been tested in a game yet.
+**Status:** early. Every feature compiles and its unit tests pass, but none has been tested in a game yet.
 
 Not available yet, and why: [docs/feasibility.md](docs/feasibility.md) says which features can live here, and [docs/api-requests.md](docs/api-requests.md) lists what Legacy Connector's addon API still has to offer.
 
@@ -64,5 +65,5 @@ The API jar is only compiled against, never bundled. `./gradlew test` runs the c
 
 ## Credits and license
 
-The Tetra materials feature, its stats table and the tuning guide are carried over from work by [maxgamer134](https://github.com/maxgamer134) (MIT), credited in the file headers.
+The Tetra features, their tables and the tuning guide are carried over from work by [maxgamer134](https://github.com/maxgamer134) (MIT), credited in the file headers.
 Legacy Connector by KyleBeep. Extras is MIT licensed, see `LICENSE`.

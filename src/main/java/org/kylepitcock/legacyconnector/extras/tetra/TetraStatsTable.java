@@ -27,8 +27,8 @@ final class TetraStatsTable {
     private static volatile Map<String, String[]> rows;
     private static final Set<String> UNTUNED = new TreeSet<>();
 
-    /** Effects the fork added to Tetra itself (code in the main mod); Extras does not carry them, so rows naming them keep the other effects. */
-    private static final Set<String> LAYER_ONLY = Set.of("frostbite", "irradiated", "smiting", "vampiric", "jagged", "stonebound", "regenerating", "prosperous", "energized");
+    /** Effects of the {@code tetra_traits} feature: written only while it is on, so with it off a row naming them keeps its other effects. */
+    private static final Set<String> OWN = Set.copyOf(OwnEffects.ALL);
 
     private TetraStatsTable() {}
 
@@ -75,7 +75,7 @@ final class TetraStatsTable {
     }
 
     /** Applies the row of the entry (by material name, else by one of its items' ids). @return whether a row was found */
-    static boolean apply(TetraMaterialsFeature.Entry e, JsonObject o) {
+    static boolean apply(TetraMaterialsFeature.Entry e, JsonObject o, boolean ownTraits) {
         String key = rowKey(e);
         String[] f = key == null ? null : rows().get(key);
         if (f == null) {
@@ -111,7 +111,7 @@ final class TetraStatsTable {
             JsonObject effects = new JsonObject();
             for (String kv : list(f[12])) {
                 String[] p = kv.split("=", 2);
-                if (LAYER_ONLY.contains(p[0].trim())) continue; // needs the layer's own Tetra effect classes: not part of Extras
+                if (!ownTraits && OWN.contains(p[0].trim())) continue; // an effect of the tetra_traits feature, which is off
                 String v = p[1].trim();
                 int slash = v.indexOf('/');
                 if (slash < 0) {
@@ -139,6 +139,11 @@ final class TetraStatsTable {
             LOG.warn("tetra-material-stats.tsv: the row of {} does not parse ({}); computed stats kept", f[0], ex.toString());
             return false;
         }
+    }
+
+    /** All rows by key (for the table checks). */
+    static Map<String, String[]> all() {
+        return rows();
     }
 
     /** One line naming the generated materials no row tuned (they keep the computed stats). */

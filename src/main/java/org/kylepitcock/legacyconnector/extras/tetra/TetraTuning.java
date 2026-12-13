@@ -29,6 +29,9 @@ import org.kylepitcock.legacyconnector.extras.catalog.MetalCatalog;
  * <li>durability well above its level (1.2 times or more): Stabilizing.</li>
  * <li>a soft metal (below iron's durability at iron level or under): Workable.</li>
  * </ul>
+ * Energized, besides those, for energy tools (a material its own mod made unbreakable) and flux or energy metals: the tool holds Forge
+ * Energy and spends it instead of durability. Energized and the name traits (Frostbite, Irradiated, Smiting, Vampiric) are effects of the
+ * {@code tetra_traits} feature and are written only while it is on ({@code ownTraits}); Tetra itself ignores effects it does not know.
  * Second trait, the first that fits: Unbreaking for a material its
  * own mod made unbreakable, Stun for storm words, Backstab
  * for shadow words, Crushing for a heavy material (damage above its level, speed at or below), Armor Penetration for a netherite-level
@@ -41,6 +44,7 @@ final class TetraTuning {
 
     private static final Pattern FIRE = Pattern.compile(".*(blaze|fire|flame|infern|lava|magma|molten|nether|hellfire|ember).*");
     private static final Pattern STORM = Pattern.compile(".*(thunder|storm|lightning|electr|volt|spark|shock).*");
+    private static final Pattern ENERGY = Pattern.compile(".*(flux|energ|charged|powered).*");
     private static final Pattern SHADOW = Pattern.compile(".*(shadow|dark|sculk|night|umbra|shade|dusk|void).*");
 
     private record Anchor(float damage, int uses, float speed) {}
@@ -63,7 +67,7 @@ final class TetraTuning {
     }
 
     /** Rebalances the generated material, adds its traits and picks its texture variant. */
-    static void apply(String name, MetalCatalog.Stats s, String category, JsonObject o) {
+    static void apply(String name, MetalCatalog.Stats s, String category, boolean ownTraits, JsonObject o) {
         Anchor a = anchor(category, s.level());
         // mod materials are meant to be worth the trip: a little above Tetra's own of the same level (more uses, half a point of
         // damage, a step of speed). Only end-game (netherite-level) materials may go far past Tetra's best.
@@ -105,6 +109,14 @@ final class TetraTuning {
         } else if (s.level().equals("netherite") && s.uses() >= a.uses && !category.equals("stone")) {
             effects.addProperty("armorPenetration", 25);
         }
+        if (ownTraits) {
+            // energy tools (their own mod made them unbreakable because energy paid their wear) and flux or energy metals hold Forge Energy
+            if (s.source().contains("unbreakable") || ENERGY.matcher(n).matches()) effects.addProperty(OwnEffects.ENERGIZED, endgame ? 2 : 1);
+            // only words with one clear meaning: anything else stays without a name trait
+            String key = FROST.matcher(n).matches() ? OwnEffects.FROSTBITE : RADIANT.matcher(n).matches() ? OwnEffects.IRRADIATED
+                    : HOLY.matcher(n).matches() ? OwnEffects.SMITING : BLOOD.matcher(n).matches() ? OwnEffects.VAMPIRIC : null;
+            if (key != null && !effects.has(key)) effects.addProperty(key, endgame ? 2 : 1);
+        }
         if (effects.size() > 0) o.add("effects", effects);
         if (improvements.size() > 0) o.add("improvements", improvements);
 
@@ -118,6 +130,11 @@ final class TetraTuning {
         for (String t : variant) textures.add(t);
         o.add("textures", textures);
     }
+
+    private static final Pattern FROST = Pattern.compile("(.*_)?ice(_.*)?|.*(frost|cryo|gelid|glacial|frozen).*");
+    private static final Pattern RADIANT = Pattern.compile(".*(uranium|plutonium|thorium).*");
+    private static final Pattern HOLY = Pattern.compile(".*(silver|holy|blessed).*");
+    private static final Pattern BLOOD = Pattern.compile(".*(blood|vampir).*");
 
     /** A gem's socket (as Tetra's socket_diamond, socket_emerald): the gem's own first effect, else extra attack damage as a diamond socket. */
     static JsonObject socket(JsonObject gem, String name, String hex, boolean high) {

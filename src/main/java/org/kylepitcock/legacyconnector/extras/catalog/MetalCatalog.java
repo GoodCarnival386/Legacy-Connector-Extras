@@ -69,6 +69,11 @@ public final class MetalCatalog {
             this.name = name;
             this.gem = gem;
         }
+
+        /** A material outside the catalog's own search (a hand-listed hide, rod, wood or gem): items and stats are set by the caller. */
+        public static Metal of(String name, boolean gem) {
+            return new Metal(name, gem);
+        }
     }
 
     /** Every metal and gem found now (name -> metal, sorted). */
