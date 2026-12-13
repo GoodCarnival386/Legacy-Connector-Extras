@@ -96,7 +96,7 @@ public final class MetalCatalog {
      */
     public static Map<String, Metal> collect(boolean tinkers) {
         Map<String, Metal> found = new TreeMap<>();
-        boolean legacy = LegacyMetals.available();
+        boolean legacy = legacy();
         try {
             if (legacy && tinkers) LegacyMetals.fromTinkers(found);
             if (legacy) LegacyMetals.fromOreDictionary(found);
@@ -278,7 +278,16 @@ public final class MetalCatalog {
                 // not in this file
             }
         }
-        return LegacyMetals.available() ? LegacyMetals.readLegacy(path) : null;
+        return legacy() ? LegacyMetals.readLegacy(path) : null;
+    }
+
+    /** Whether the legacy sources can be read (Legacy Connector's API 0.4); false, never an error, with an older one. */
+    static boolean legacy() {
+        try {
+            return LegacyMetals.available();
+        } catch (LinkageError e) {
+            return false;
+        }
     }
 
     static Integer average(byte[] png) {
