@@ -114,4 +114,13 @@ class TetraTablesTest {
         assertEquals("dark_oak", ExtraTable.key("dark_oak_planks", "wood"));
         assertEquals("blizz_rod", ExtraTable.key("blizz_rod", "rod"));
     }
+
+    @Test
+    void olderModelTypeReadsAsTheCurrentOne() {
+        JsonElement old = JsonParser.parseString("{\"type\":\"static\",\"location\":\"tetra:items/module/x\"}");
+        JsonElement now = TetraModelTypesFeature.asCurrent(old);
+        assertEquals("tetra:grid_texture", now.getAsJsonObject().get("type").getAsString());
+        assertEquals("tetra:items/module/x", now.getAsJsonObject().get("location").getAsString());
+        assertEquals("static", old.getAsJsonObject().get("type").getAsString(), "the input is left as it is");
+    }
 }
