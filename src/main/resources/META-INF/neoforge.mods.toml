@@ -1,0 +1,36 @@
+modLoader = "javafml"
+loaderVersion = "[4,)"
+license = "MIT"
+
+[[mods]]
+modId = "legacyconnector_extras"
+version = "${version}"
+displayName = "Legacy Connector Extras"
+description = '''Optional extras for Legacy Connector: features that are a bit too much for the main mod. Every feature has its own switch in the config and is off unless its target mods are installed.'''
+authors = "KyleBeep, maxgamer134"
+
+# The Legacy Connector addon entry point (org.kylepitcock.legacyconnector.api.LegacyAddon).
+[modproperties.legacyconnector_extras]
+legacyconnector-addon = "org.kylepitcock.legacyconnector.extras.ExtrasAddon"
+
+[[dependencies.legacyconnector_extras]]
+modId = "neoforge"
+type = "required"
+versionRange = "[21,)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.legacyconnector_extras]]
+modId = "minecraft"
+type = "required"
+versionRange = "[1.21.1,1.22)"
+ordering = "NONE"
+side = "BOTH"
+
+# Legacy Connector provides the API at runtime and loads first.
+[[dependencies.legacyconnector_extras]]
+modId = "legacyconnector"
+type = "required"
+versionRange = "[${legacyconnector_min_version},)"
+ordering = "AFTER"
+side = "BOTH"

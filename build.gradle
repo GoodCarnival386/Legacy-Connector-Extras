@@ -1,0 +1,37 @@
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev' version '2.0.148'
+}
+
+version = project.mod_version
+group = 'org.kylepitcock.legacyconnector.extras'
+base { archivesName = 'legacyconnector-extras' }
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+repositories {
+    mavenLocal()
+    mavenCentral()
+}
+
+neoForge {
+    version = project.neo_version
+}
+
+dependencies {
+    // The Legacy Connector addon API jar (classes only are needed). Build it in a Legacy Connector checkout with `./gradlew apiJar`
+    // and point -PlegacyApiJar=<path> at build/dist/legacyconnector-api-<version>.jar, or put it into libs/ (gitignored).
+    // At runtime the API is inside the Legacy Connector jar, so it is compileOnly and never bundled.
+    def api = project.findProperty('legacyApiJar')
+    compileOnly api ? files(api) : fileTree(dir: 'libs', include: 'legacyconnector-api-*.jar', exclude: '*-sources.jar')
+    testImplementation platform('org.junit:junit-bom:5.11.4')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks.named('test') { useJUnitPlatform() }
+
+tasks.named('processResources') {
+    def props = [version: project.version, legacyconnector_min_version: project.legacyconnector_min_version]
+    inputs.properties props
+    filesMatching('META-INF/neoforge.mods.toml') { expand(props) }
+}

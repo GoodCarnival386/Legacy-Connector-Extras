@@ -1,0 +1,28 @@
+name: Build
+on:
+  push:
+  pull_request:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: KyleBeep/Legacy-Connector
+          path: legacyconnector
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      # The addon API jar is built from the main repository's master; nothing binary is committed here.
+      - name: Build the Legacy Connector API jar
+        working-directory: legacyconnector
+        run: ./gradlew apiJar -q
+      - name: Build and test Extras
+        run: ./gradlew build -PlegacyApiJar="$(ls legacyconnector/build/dist/legacyconnector-api-*.jar | grep -v sources | head -1)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: legacyconnector-extras
+          path: build/libs/*.jar

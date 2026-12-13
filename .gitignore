@@ -1,0 +1,17 @@
+.gradle/
+build/
+out/
+bin/
+run/
+run-*/
+logs/
+crash-reports/
+*.log
+.idea/
+*.iml
+.vscode/
+.DS_Store
+# never commit other mods' jars or the API jar
+libs/
+*.jar
+!gradle/wrapper/gradle-wrapper.jar
