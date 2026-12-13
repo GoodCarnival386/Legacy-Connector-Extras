@@ -23,8 +23,8 @@ dependencies {
     // At runtime the API is inside the Legacy Connector jar, so it is compileOnly and never bundled.
     def api = project.findProperty('legacyApiJar')
     compileOnly api ? files(api) : fileTree(dir: 'libs', include: 'legacyconnector-api-*.jar', exclude: '*-sources.jar')
-    
-    def loader = project.findProperty('legacyLoaderJar') // Used for EarlyWindow support: found in loader/libs/, built by apiJar.
+
+    def loader = project.findProperty('legacyLoaderJar') // Used for EarlyWindow: found in loader/build/libs/, built by apiJar.
     compileOnly loader ? files(loader) : fileTree(dir: 'libs', include: 'legacyconnector-loader-*.jar', exclude: '*-sources.jar')
     // the feature classes load Gson and SLF4J (both come with Minecraft at runtime); table tests use Gson
     testImplementation 'com.google.code.gson:gson:2.10.1'

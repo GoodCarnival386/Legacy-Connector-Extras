@@ -21,7 +21,7 @@ jobs:
         working-directory: legacyconnector
         run: ./gradlew apiJar -q
       - name: Build and test Extras
-        run: ./gradlew build -PlegacyApiJar="$(ls legacyconnector/build/dist/legacyconnector-api-*.jar | grep -v sources | head -1)"
+        run: ./gradlew build -PlegacyApiJar="$(ls legacyconnector/build/dist/legacyconnector-api-*.jar | grep -v sources | head -1) -PlegacyLoaderJar="$(ls legacyconnector/loader/build/libs/legacyconnector-loader-*.jar | grep -v sources | head -1)"
       - uses: actions/upload-artifact@v4
         with:
           name: legacyconnector-extras
