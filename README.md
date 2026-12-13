@@ -27,7 +27,7 @@ and is checked against this table by a unit test.
 | `tetra_materials` | Adds Tetra materials (with hand-tuned stats, tint and names) for other mods' metals and gems, found as items named `x_ingot` / `x_gem`. Metals Tetra already has are left alone. Needs a game restart. | Tetra | on |
 <!-- features:end -->
 
-Not available yet, and why: [docs/api-requests.md](docs/api-requests.md) lists what Legacy Connector's addon API still has to offer.
+Not available yet, and why: [docs/feasibility.md](docs/feasibility.md) says which features can live here, and [docs/api-requests.md](docs/api-requests.md) lists what Legacy Connector's addon API still has to offer.
 
 - Tetra materials and Tinkers' Construct 1.7.10 materials for metals that old mods only list in the legacy ore dictionary
 - Shared machine recipes (alloying and crushing across Thermal Expansion, RotaryCraft, Ender IO, Tinkers' smeltery and Create)
