@@ -9,7 +9,7 @@ it is for are in your pack; with the master switch off the game is exactly as wi
 ## Requirements
 
 - Minecraft 1.21.1 with NeoForge 21.1 or newer
-- [Legacy Connector](https://github.com/KyleBeep/Legacy-Connector) 0.5.6 or newer (required; Extras loads after it)
+- [Legacy Connector](https://github.com/KyleBeep/Legacy-Connector) nightly 408 (`0.5.6-nightly.408`) or newer, which is the first build with addon API 0.4; the next stable release after 0.5.6 qualifies too (required; Extras loads after it)
 
 ## Install
 
