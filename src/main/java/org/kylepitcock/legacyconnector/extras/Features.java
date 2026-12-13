@@ -11,7 +11,8 @@ public final class Features {
             new org.kylepitcock.legacyconnector.extras.tetra.TetraExtraMaterialsFeature(),
             new org.kylepitcock.legacyconnector.extras.tetra.traits.TetraTraitsFeature(),
             new org.kylepitcock.legacyconnector.extras.tetra.cloaks.TetraCloaksFeature(),
-            new org.kylepitcock.legacyconnector.extras.tetra.TetraModelTypesFeature());
+            new org.kylepitcock.legacyconnector.extras.tetra.TetraModelTypesFeature(),
+            new org.kylepitcock.legacyconnector.extras.tinkers.TinkersMetalsFeature());
 
     private Features() {}
 

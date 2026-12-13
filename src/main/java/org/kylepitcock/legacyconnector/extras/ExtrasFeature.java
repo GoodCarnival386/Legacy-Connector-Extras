@@ -34,6 +34,12 @@ public interface ExtrasFeature {
      */
     default void addPacks(net.neoforged.neoforge.event.AddPackFindersEvent event) {}
 
+    /**
+     * Called once in Legacy Connector's INTER_MOD phase (API 0.4: after the legacy mods' init, before their inter-mod messages are delivered),
+     * when the feature is active: send messages to legacy mods with {@code imc}. Never called by an older Legacy Connector.
+     */
+    default void onLegacyInterMod(org.kylepitcock.legacyconnector.api.LegacyImc imc) {}
+
     /** Called once at LOAD_COMPLETE when the feature is enabled and its required mods are present; never called otherwise. */
     default void onLegacyLoadComplete() {}
 

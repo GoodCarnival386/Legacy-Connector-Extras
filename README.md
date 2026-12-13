@@ -29,6 +29,7 @@ and is checked against this table by a unit test.
 | `tetra_traits` | Gives the generated Tetra materials Extras' own effects where their stats or names call for them: Frostbite, Irradiated, Smiting, Vampiric, Jagged, Stonebound, Regenerating, Prosperous, and Energized (the tool holds Forge Energy and spends it instead of durability). Off: the materials keep only Tetra's own effects. Needs a game restart. | Tetra | on |
 | `tetra_cloaks` | While a progress mod using Databank still hides an item, the Tetra material made from it is hidden too: its name, workbench stats and tooltips read as obfuscated text until the item is revealed. Client only. Needs a game restart. | Tetra, Databank | on |
 | `tetra_legacy_model_type` | Lets Tetra read the older part model type `static` that some Tetra add-ons' data still uses (their parts failed to load otherwise). Needs a game restart. | Tetra | on |
+| `tinkers_metals` | Adds Tinkers' Construct 1.7.10 tool materials for other mods' tool-worthy metals and gems (legacy ore dictionary and modern `x_ingot` items), through Tinkers' own IMC messages: parts from the ingot, casting and smeltery melting where a molten fluid of the metal exists. Off by default (Tinkers keeps only its own materials). Needs a game restart. | Tinkers' Construct 1.7.10 | off |
 <!-- features:end -->
 
 **Status:** early. Every feature compiles and its unit tests pass, but none has been tested in a game yet.
