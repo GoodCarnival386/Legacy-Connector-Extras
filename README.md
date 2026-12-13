@@ -26,6 +26,7 @@ and is checked against this table by a unit test.
 | --- | --- | --- | --- |
 | `tetra_materials` | Adds Tetra materials (with hand-tuned stats, tint and names) for other mods' metals and gems, found as items named `x_ingot` / `x_gem`. Metals Tetra already has are left alone. Needs a game restart. | Tetra | on |
 | `tetra_extra_materials` | Adds Tetra materials for a hand-reviewed list of about 190 other mods' hides, scales, fibres, cloth (usable where Tetra takes string), bones, rods, woods, gems and stones, with Tetra-style part names ("Frostbitten hilt"). Items not in the game are skipped. Needs a game restart. | Tetra | on |
+| `tetra_traits` | Gives the generated Tetra materials Extras' own effects where their stats or names call for them: Frostbite, Irradiated, Smiting, Vampiric, Jagged, Stonebound, Regenerating, Prosperous, and Energized (the tool holds Forge Energy and spends it instead of durability). Off: the materials keep only Tetra's own effects. Needs a game restart. | Tetra | on |
 <!-- features:end -->
 
 **Status:** early. Every feature compiles and its unit tests pass, but none has been tested in a game yet.

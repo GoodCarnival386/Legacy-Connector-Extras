@@ -9,6 +9,10 @@ displayName = "Legacy Connector Extras"
 description = '''Optional extras for Legacy Connector: features that are a bit too much for the main mod. Every feature has its own switch in the config and is off unless its target mods are installed.'''
 authors = "KyleBeep, maxgamer134"
 
+# Mixins of the features (each one does nothing while its feature is off).
+[[mixins]]
+config = "legacyconnector_extras.mixins.json"
+
 # The Legacy Connector addon entry point (org.kylepitcock.legacyconnector.api.LegacyAddon).
 [modproperties.legacyconnector_extras]
 legacyconnector-addon = "org.kylepitcock.legacyconnector.extras.ExtrasAddon"

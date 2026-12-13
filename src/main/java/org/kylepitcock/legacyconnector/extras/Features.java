@@ -8,7 +8,8 @@ public final class Features {
     /** All features, in README order.  */
     public static final List<ExtrasFeature> ALL = List.of(
             new org.kylepitcock.legacyconnector.extras.tetra.TetraMaterialsFeature(),
-            new org.kylepitcock.legacyconnector.extras.tetra.TetraExtraMaterialsFeature());
+            new org.kylepitcock.legacyconnector.extras.tetra.TetraExtraMaterialsFeature(),
+            new org.kylepitcock.legacyconnector.extras.tetra.traits.TetraTraitsFeature());
 
     private Features() {}
 
