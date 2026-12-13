@@ -6,6 +6,10 @@
   "mixins": [
     "ItemStackEnergyDurabilityMixin"
   ],
+  "client": [
+    "TetraMagicCapacityCloakMixin",
+    "TetraWorkbenchStatsCloakMixin"
+  ],
   "injectors": {
     "defaultRequire": 1
   }
