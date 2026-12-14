@@ -6,19 +6,15 @@ package org.kylepitcock.legacyconnector.extras.ports.hooks;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.concurrent.ConcurrentHashMap;
-import legacyconnector.v1_7_10.cofh.api.energy.IEnergyContainerItem;
-import legacyconnector.v1_7_10.net.minecraft.block.Block;
-import legacyconnector.v1_7_10.net.minecraft.entity.Entity;
-import legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer;
-import legacyconnector.v1_7_10.net.minecraft.entity.player.PlayerCapabilities;
-import legacyconnector.v1_7_10.net.minecraft.init.Items;
-import legacyconnector.v1_7_10.net.minecraft.item.ItemStack;
-import legacyconnector.v1_7_10.net.minecraft.util.AxisAlignedBB;
-import legacyconnector.v1_7_10.net.minecraft.world.World;
-import legacyconnector.v1_7_10.net.minecraftforge.common.ISpecialArmor;
+import org.kylepitcock.legacyconnector.extras.legacy.Mc;
 
-/** MOD-SPECIFIC: runtime side of the Redstone Armory fixes ({@code loader/.../compat/ports/RedstoneArmoryFixes}). */
+/**
+ * MOD-SPECIFIC: runtime side of the Redstone Armory fixes ({@code loader/.../compat/ports/RedstoneArmoryFixes}). Legacy objects come in and go
+ * out as {@code Object} (see {@code patching/HookCalls}).
+ */
 public final class RedstoneArmoryHooks {
+    private static final Mc MC = Mc.V1_7_10;
+    private static final String ENERGY_ITEM = "cofh.api.energy.IEnergyContainerItem";
     private static final ConcurrentHashMap<Class<?>, Field> DAMAGE = new ConcurrentHashMap<>();
     private static final ConcurrentHashMap<Class<?>, Method> USE_ENERGY = new ConcurrentHashMap<>();
 
@@ -47,24 +43,23 @@ public final class RedstoneArmoryHooks {
     }
 
     /** Enderium armour: its own flux properties where the Flux armour returned the shared ones. */
-    public static ISpecialArmor.ArmorProperties ownFlux(ISpecialArmor.ArmorProperties result, ISpecialArmor.ArmorProperties base,
-            ISpecialArmor.ArmorProperties own) {
+    public static Object ownFlux(Object result, Object base, Object own) {
         return result == base && own != null ? own : result;
     }
 
     /** TileInvisible: the same-sized player box, centred on the block (it ran from the block's corner to +size). */
-    public static AxisAlignedBB centredBox(double x1, double y1, double z1, double x2, double y2, double z2) {
+    public static Object centredBox(double x1, double y1, double z1, double x2, double y2, double z2) {
         double dx = (x2 - x1 - 1) / 2, dy = (y2 - y1 - 1) / 2, dz = (z2 - z1 - 1) / 2;
-        return AxisAlignedBB.getBoundingBox(x1 - dx, y1 - dy, z1 - dz, x2 - dx, y2 - dy, z2 - dz);
+        return MC.callStatic("net.minecraft.util.AxisAlignedBB", "getBoundingBox", x1 - dx, y1 - dy, z1 - dz, x2 - dx, y2 - dy, z2 - dz);
     }
 
     /** Gelid pickaxe, sneaking: a plain break that still pays the tool's energy (unless creative). Returns false: the break goes on. */
-    public static boolean sneakBreak(Object tool, ItemStack stack, EntityPlayer player) {
-        if (player != null && !PlayerCapabilities.mcc$get$isCreativeMode(player.capabilities)) {
+    public static boolean sneakBreak(Object tool, Object stack, Object player) {
+        if (player != null && !PortHooks.creative(player)) {
             Method m = USE_ENERGY.computeIfAbsent(tool.getClass(), cls -> {
                 for (Class<?> c = cls; c != null; c = c.getSuperclass()) {
                     try {
-                        Method found = c.getDeclaredMethod("useEnergy", ItemStack.class, boolean.class);
+                        Method found = c.getDeclaredMethod("useEnergy", MC.cls("net.minecraft.item.ItemStack"), boolean.class);
                         found.setAccessible(true);
                         return found;
                     } catch (NoSuchMethodException e) {
@@ -83,24 +78,23 @@ public final class RedstoneArmoryHooks {
     }
 
     /** Fluxed Potahoe: pays {@code cost} only when the hoe tilled (and not in creative). */
-    public static boolean potahoePay(boolean tilled, Object hoe, ItemStack stack, EntityPlayer player, int cost) {
-        if (tilled && hoe instanceof IEnergyContainerItem item && player != null
-                && !PlayerCapabilities.mcc$get$isCreativeMode(player.capabilities)) {
-            item.extractEnergy(stack, cost, false);
+    public static boolean potahoePay(boolean tilled, Object hoe, Object stack, Object player, int cost) {
+        if (tilled && MC.is(hoe, ENERGY_ITEM) && player != null && !PortHooks.creative(player)) {
+            Mc.call(hoe, "extractEnergy", stack, cost, false);
         }
         return tilled;
     }
 
     /** Fluxed Potahoe onUpdate: an empty hoe held by a player becomes two baked potatoes, dropped when they do not fit. */
-    public static void potahoeUpdate(Object hoe, ItemStack stack, World world, Entity holder, int slot, boolean held) {
-        if (world == null || world.isRemote || !(hoe instanceof IEnergyContainerItem item) || !(holder instanceof EntityPlayer player)) return;
-        if (item.getEnergyStored(stack) > 0) return;
-        player.inventory.decrStackSize(slot, 1);
-        PortHooks.give(player, new ItemStack(Items.baked_potato, 2));
+    public static void potahoeUpdate(Object hoe, Object stack, Object world, Object holder, int slot, boolean held) {
+        if (world == null || Mc.isRemote(world) || !MC.is(hoe, ENERGY_ITEM) || !MC.is(holder, "net.minecraft.entity.player.EntityPlayer")) return;
+        if (Mc.callInt(hoe, "getEnergyStored", stack) > 0) return;
+        Mc.call(Mc.get(holder, "inventory"), "decrStackSize", slot, 1);
+        PortHooks.give(holder, MC.make("net.minecraft.item.ItemStack", MC.stat("net.minecraft.init.Items", "baked_potato"), 2));
     }
 
     /** Redstone boots: sets the block only where there is air. */
-    public static boolean setIfAir(World world, int x, int y, int z, Block block) {
-        return world.isAirBlock(x, y, z) && world.setBlock(x, y, z, block);
+    public static boolean setIfAir(Object world, int x, int y, int z, Object block) {
+        return Mc.callBool(world, "isAirBlock", x, y, z) && Mc.callBool(world, "setBlock", x, y, z, block);
     }
 }

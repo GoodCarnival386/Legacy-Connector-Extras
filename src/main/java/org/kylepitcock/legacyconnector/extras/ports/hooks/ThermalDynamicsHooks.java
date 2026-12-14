@@ -3,15 +3,18 @@
  */
 package org.kylepitcock.legacyconnector.extras.ports.hooks;
 
-import legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagCompound;
+import org.kylepitcock.legacyconnector.extras.legacy.Mc;
 
-/** MOD-SPECIFIC: runtime side of the Thermal Dynamics fixes ({@code loader/.../compat/ports/ThermalDynamicsFixes}). */
+/**
+ * MOD-SPECIFIC: runtime side of the Thermal Dynamics fixes ({@code loader/.../compat/ports/ThermalDynamicsFixes}). Legacy objects come in as
+ * {@code Object} (see {@code patching/HookCalls}).
+ */
 public final class ThermalDynamicsHooks {
     private ThermalDynamicsHooks() {}
 
     /** EntityTransport: the position just read, or none when the save had no position. */
-    public static Object transportPos(NBTTagCompound tag, Object read) {
-        return tag.hasKey("posx") ? read : null;
+    public static Object transportPos(Object tag, Object read) {
+        return Mc.callBool(tag, "hasKey", "posx") ? read : null;
     }
 
     // ------------------------------------------------------------------ ItemGrid.toTick, per grid
@@ -59,8 +62,8 @@ public final class ThermalDynamicsHooks {
     }
 
     /** FilterLogic: the saved flag byte, or the filter's current (default) flags when the save had none. */
-    public static byte filterFlags(NBTTagCompound tag, String key, Object filter) {
-        if (tag.hasKey(key)) return tag.getByte(key);
+    public static byte filterFlags(Object tag, String key, Object filter) {
+        if (Mc.callBool(tag, "hasKey", key)) return ((Number) Mc.call(tag, "getByte", key)).byteValue();
         boolean[] flags = (boolean[]) Reflect.get(filter, "flags");
         int b = 0;
         for (int i = 0; i < flags.length && i < 8; i++) if (flags[i]) b |= 1 << i;

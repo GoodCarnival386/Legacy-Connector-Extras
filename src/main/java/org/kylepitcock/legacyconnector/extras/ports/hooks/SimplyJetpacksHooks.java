@@ -3,14 +3,17 @@
  */
 package org.kylepitcock.legacyconnector.extras.ports.hooks;
 
-import legacyconnector.v1_7_10.net.minecraft.entity.Entity;
-import legacyconnector.v1_7_10.net.minecraft.entity.EntityLiving;
-import legacyconnector.v1_7_10.net.minecraft.entity.EntityLivingBase;
-import legacyconnector.v1_7_10.net.minecraft.item.ItemStack;
-import legacyconnector.v1_7_10.net.minecraft.world.World;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
+import org.kylepitcock.legacyconnector.api.LegacyWorlds;
+import org.kylepitcock.legacyconnector.extras.legacy.Mc;
 
-/** MOD-SPECIFIC: runtime side of the Simply Jetpacks fixes ({@code loader/.../compat/ports/SimplyJetpacksFixes}). */
+/**
+ * MOD-SPECIFIC: runtime side of the Simply Jetpacks fixes ({@code loader/.../compat/ports/SimplyJetpacksFixes}). Legacy objects come in and go
+ * out as {@code Object} (see {@code patching/HookCalls}).
+ */
 public final class SimplyJetpacksHooks {
+    private static final Mc MC = Mc.V1_7_10;
     private SimplyJetpacksHooks() {}
 
     /** Entity id of the client player the jetpack keys were last sent for (a respawn or dimension change makes a new player). */
@@ -20,17 +23,17 @@ public final class SimplyJetpacksHooks {
      * Replaces {@code target.dropEquipment(true, 3)} when a jetpack is put on a zombie or skeleton: drops only the chest piece being
      * replaced (1.7.10 dropped copies of the whole gear, which the mob kept).
      */
-    public static void dropReplacedChest(EntityLiving target, boolean recentlyHit, int looting) {
+    public static void dropReplacedChest(Object target, boolean recentlyHit, int looting) {
         if (target == null) return;
-        var world = Entity.mcc$get$worldObj(target);
-        if (world == null || world.isRemote) return;
-        ItemStack chest = target.getEquipmentInSlot(3);
-        if (chest != null && chest.mcc$count() > 0) target.entityDropItem(chest.copy(), 0.0F);
+        Entity modern = Mc.entity(target); // the target's worldObj is the level its modern entity is in
+        if (modern == null || modern.level().isClientSide()) return;
+        Object chest = Mc.call(target, "getEquipmentInSlot", 3);
+        if (chest != null && Mc.count(chest) > 0) Mc.call(target, "entityDropItem", Mc.call(chest, "copy"), 0.0F);
     }
 
     /** Whether a jetpack user steers by keys (players and every non-mob: they never fly on their own); mobs always "hold" fly. */
     public static boolean notMob(Object user) {
-        return !(user instanceof EntityLiving);
+        return !MC.is(user, "net.minecraft.entity.EntityLiving");
     }
 
     /**
@@ -38,8 +41,8 @@ public final class SimplyJetpacksHooks {
      * held keys are sent to the new player at once.
      */
     public static boolean lastFlyState(boolean last, Object player, boolean now) {
-        if (!(player instanceof Entity e)) return last;
-        int id = e.getEntityId();
+        if (!MC.is(player, "net.minecraft.entity.Entity")) return last;
+        int id = Mc.callInt(player, "getEntityId");
         if (id == keyPlayer) return last;
         keyPlayer = id;
         return !now;
@@ -47,7 +50,8 @@ public final class SimplyJetpacksHooks {
 
     /** The y below which emergency hover catches a falling user: 5 under the world's floor (1.7.10: -5, its floor being 0). */
     public static double voidY(Object user) {
-        if (user instanceof Entity e && e.mcc$entity != null) return e.mcc$entity.level().getMinBuildHeight() - 5.0;
+        Entity e = Mc.entity(user);
+        if (e != null) return e.level().getMinBuildHeight() - 5.0;
         return -5.0;
     }
 
@@ -55,15 +59,17 @@ public final class SimplyJetpacksHooks {
      * PackBase.chargeInventory: equipment slot {@code slot} of the wearer for the charger loop, which now runs to 5: 0-4 are 1.7.10's held
      * item and armor, 5 the offhand 1.21 added (the charger's rule is "held items").
      */
-    public static ItemStack chargeSlot(EntityLivingBase user, int slot) {
+    public static Object chargeSlot(Object user, int slot) {
         if (user == null) return null;
-        if (slot < 5) return user.getEquipmentInSlot(slot);
-        return user.mcc$entity instanceof net.minecraft.world.entity.LivingEntity living ? ItemStack.mcc$wrap(living.getOffhandItem()) : null;
+        if (slot < 5) return Mc.call(user, "getEquipmentInSlot", slot);
+        return Mc.entity(user) instanceof net.minecraft.world.entity.LivingEntity living ? MC.stack(living.getOffhandItem()) : null;
     }
 
     /** The world's build top (for the mob jetpack cut-off, 1.7.10's {@code getActualHeight()}, 256 in the overworld). */
-    public static int buildTop(World world) {
-        var level = world == null ? null : world.mcc$liveLevel();
-        return level != null ? level.getMaxBuildHeight() : (world == null ? 256 : world.getActualHeight());
+    public static int buildTop(Object world) {
+        if (world == null) return 256;
+        if (Mc.isRemote(world)) return LegacyWorlds.topY(world); // a client level's top, as for a server level below
+        ServerLevel level = MC.serverLevel(world);
+        return level != null ? level.getMaxBuildHeight() : Mc.callInt(world, "getActualHeight");
     }
 }
