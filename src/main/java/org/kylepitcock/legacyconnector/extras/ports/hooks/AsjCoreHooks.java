@@ -10,17 +10,13 @@ import java.lang.reflect.Modifier;
 import java.util.Random;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
-import legacyconnector.v1_7_10.net.minecraft.command.ICommandSender;
-import legacyconnector.v1_7_10.net.minecraft.entity.Entity;
-import legacyconnector.v1_7_10.net.minecraft.util.EnumChatFormatting;
-import legacyconnector.v1_7_10.net.minecraft.world.World;
-import legacyconnector.v1_7_10.net.minecraft.world.chunk.Chunk;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.TickTask;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.neoforged.neoforge.server.ServerLifecycleHooks;
+import org.kylepitcock.legacyconnector.extras.legacy.Mc;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -29,6 +25,8 @@ public final class AsjCoreHooks {
     private static final Logger LOG = LoggerFactory.getLogger("LegacyConnector/ASJCore");
     private static final String UTILS = "alexsocol.asjlib.ASJUtilities";
     private static final ConcurrentHashMap<String, Method> METHODS = new ConcurrentHashMap<>();
+
+    private static final Mc MC = Mc.V1_7_10;
 
     private AsjCoreHooks() {}
 
@@ -42,16 +40,17 @@ public final class AsjCoreHooks {
      */
     public static void rtp(ExecutorService unusedWorker, Object xRef, int radius, Object world, int centreX, int limit, Object zRef, int centreZ, Object yRef,
             Object sender, Object command) {
-        if (!(world instanceof World w) || !(sender instanceof Entity) || command == null) return;
-        new RtpSearch(command, w, (ICommandSender) sender, radius, centreX, centreZ, limit).run(1000);
+        if (!MC.is(world, "net.minecraft.world.World") || !MC.is(sender, "net.minecraft.entity.Entity") || command == null) return;
+        new RtpSearch(command, world, sender, radius, centreX, centreZ, limit).run(1000);
     }
 
-    private record RtpSearch(Object command, World world, ICommandSender sender, int radius, int centreX, int centreZ, int limit) {
+    /** {@code world} is a legacy World, {@code sender} a legacy Entity (an ICommandSender). */
+    private record RtpSearch(Object command, Object world, Object sender, int radius, int centreX, int centreZ, int limit) {
         /** Picks columns until one is found, the tries run out or a column's chunk must be loaded first (then it continues once it is). */
         void run(int tries) {
             while (tries > 0) {
                 int x = pick(centreX), z = pick(centreZ);
-                ServerLevel level = world.mcc$levelObject() instanceof ServerLevel s ? s : null;
+                ServerLevel level = MC.serverLevel(world);
                 if (level != null && level.getChunkSource().getChunkNow(x >> 4, z >> 4) == null) {
                     int left = tries;
                     MinecraftServer server = level.getServer();
@@ -94,17 +93,17 @@ public final class AsjCoreHooks {
 
         int pick(int centre) {
             Class<?> utils = utils(command);
-            int offset = ((Number) invoke(staticMethod(utils, "randInBounds", 3), null, -radius, radius, world.rand)).intValue();
+            int offset = ((Number) invoke(staticMethod(utils, "randInBounds", 3), null, -radius, radius, Mc.get(world, "rand"))).intValue();
             return Math.max(-limit, Math.min(limit, offset + centre));
         }
 
         void fail() {
             if (gone()) return;
-            invoke(staticMethod(utils(command), "say", 3), null, sender, "asjcore.commands.rtp.fail", new Object[] {EnumChatFormatting.RED});
+            invoke(staticMethod(utils(command), "say", 3), null, sender, "asjcore.commands.rtp.fail", new Object[] {MC.stat("net.minecraft.util.EnumChatFormatting", "RED")});
         }
 
         boolean gone() {
-            var modern = ((Entity) sender).mcc$entity();
+            var modern = Mc.entity(sender);
             return modern == null || modern.isRemoved();
         }
     }
@@ -113,14 +112,14 @@ public final class AsjCoreHooks {
 
     /** Whether the player behind a /chunkmap teleport request may go to (x, z): permission level 2 and inside the world border. */
     private static boolean mayTeleport(Object player, double x, double z) {
-        if (!(player instanceof Entity e) || !(e.mcc$entity() instanceof ServerPlayer sp)) return false;
+        if (!(Mc.entity(player) instanceof ServerPlayer sp)) return false;
         return sp.hasPermissions(2) && sp.level().getWorldBorder().isWithinBounds(x, z);
     }
 
     /** MessageTpRequest.onMessage, y = -1: the top block of the requested column, looked up only for a player who may go there. */
-    public static int tpTopY(World world, int x, int z, Object player) {
+    public static int tpTopY(Object world, int x, int z, Object player) {
         if (world == null || !mayTeleport(player, x + 0.5, z + 0.5)) return 0;
-        return world.getTopSolidOrLiquidBlock(x, z);
+        return Mc.callInt(world, "getTopSolidOrLiquidBlock", x, z);
     }
 
     /** MessageTpRequest.onMessage: {@code ASJUtilities.sendToDimensionWithoutPortal} for a player who may go there; others are ignored. */
@@ -135,7 +134,8 @@ public final class AsjCoreHooks {
     private static volatile boolean chunkMapSeedKnown;
 
     /** MessageChunkMap.toCustomBytes, at the end: the server's world seed (1.7.10 slime chunks: one seed for every dimension). */
-    public static void writeChunkMapSeed(ByteBuf buf) {
+    public static void writeChunkMapSeed(Object out) {
+        ByteBuf buf = (ByteBuf) out; // netty's own class (the hook call's descriptor names it as Object)
         MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
         ServerLevel overworld = server == null ? null : server.overworld();
         buf.writeBoolean(overworld != null);
@@ -143,23 +143,24 @@ public final class AsjCoreHooks {
     }
 
     /** MessageChunkMap.fromCustomBytes, at the end: keeps the seed for the map screen (a sender without the fix wrote nothing more). */
-    public static void readChunkMapSeed(ByteBuf buf) {
+    public static void readChunkMapSeed(Object in) {
+        ByteBuf buf = (ByteBuf) in;
         if (buf.readableBytes() < 1 || !buf.readBoolean() || buf.readableBytes() < 8) return;
         chunkMapSeed = buf.readLong();
         chunkMapSeedKnown = true;
     }
 
     /** GuiChunkMap: 1.7.10's {@code Chunk.getRandomWithSeed(salt)} with the server's seed instead of the client world's. */
-    public static Random slimeChunkRandom(Chunk chunk, long salt) {
+    public static Random slimeChunkRandom(Object chunk, long salt) {
         long seed;
         if (chunkMapSeedKnown) {
             seed = chunkMapSeed;
         } else {
             MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
-            if (server == null || server.overworld() == null) return chunk.getRandomWithSeed(salt);
+            if (server == null || server.overworld() == null) return (Random) Mc.call(chunk, "getRandomWithSeed", salt);
             seed = server.overworld().getSeed();
         }
-        int x = chunk.xPosition, z = chunk.zPosition;
+        int x = Mc.getInt(chunk, "xPosition"), z = Mc.getInt(chunk, "zPosition");
         return new Random(seed + (long) (x * x * 4987142) + (long) (x * 5947611) + (long) (z * z) * 4392871L + (long) (z * 389711) ^ salt);
     }
 
