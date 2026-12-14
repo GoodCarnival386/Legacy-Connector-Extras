@@ -143,25 +143,19 @@ public final class VersionTwins {
 
     /** The platform whose code reads the world: 1.7.10 (1.2.5 to 1.7.10) or 1.12.2 (1.11.2, 1.12.2); null for the others. */
     static LegacyVersion platform(LegacyVersion v) {
-        return switch (v) {
-            case V1_2_5, V1_4_7, V1_5_2, V1_6_4, V1_7_2, V1_7_10 -> LegacyVersion.V1_7_10;
-            case V1_11_2, V1_12_2 -> LegacyVersion.V1_12_2;
+        // by name: a Legacy Connector without 1.7.2 or 1.11.2 has no such constants
+        return switch (v.name()) {
+            case "V1_2_5", "V1_4_7", "V1_5_2", "V1_6_4", "V1_7_2", "V1_7_10" -> LegacyVersion.V1_7_10;
+            case "V1_11_2", "V1_12_2" -> LegacyVersion.V1_12_2;
             default -> null;
         };
     }
 
+    private static final List<String> ORDER = List.of("V1_2_5", "V1_4_7", "V1_5_2", "V1_6_4", "V1_7_2", "V1_7_10", "V1_11_2", "V1_12_2");
+
     private static int rank(LegacyVersion v) {
-        return switch (v) {
-            case V1_2_5 -> 0;
-            case V1_4_7 -> 1;
-            case V1_5_2 -> 2;
-            case V1_6_4 -> 3;
-            case V1_7_2 -> 4;
-            case V1_7_10 -> 5;
-            case V1_11_2 -> 6;
-            case V1_12_2 -> 7;
-            default -> 8;
-        };
+        int i = ORDER.indexOf(v.name());
+        return i < 0 ? ORDER.size() : i;
     }
 
     private static int pair(LegacyMod older, LegacyMod newer) {
