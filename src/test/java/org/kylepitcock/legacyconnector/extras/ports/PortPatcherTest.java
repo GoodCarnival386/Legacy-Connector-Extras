@@ -47,7 +47,7 @@ class PortPatcherTest {
                         @Override
                         public String map(String name) {
                             if (!(name.startsWith("java/") || name.startsWith("org/objectweb/asm/") || LOADER_SIDE.stream().anyMatch(name::startsWith)
-                                    || name.startsWith("org/kylepitcock/legacyconnector/loader/api/"))) {
+                                    || name.startsWith("org/kylepitcock/legacyconnector/api/loader/"))) {
                                 bad.add(f.getFileName() + " -> " + name);
                             }
                             return name;

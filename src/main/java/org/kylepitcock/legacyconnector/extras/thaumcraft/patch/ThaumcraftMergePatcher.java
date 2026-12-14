@@ -9,7 +9,8 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import org.kylepitcock.legacyconnector.extras.patching.ExtrasSwitch;
-import org.kylepitcock.legacyconnector.loader.api.LegacyClassPatcher;
+import org.kylepitcock.legacyconnector.extras.patching.HookCalls;
+import org.kylepitcock.legacyconnector.api.loader.LegacyClassPatcher;
 import org.objectweb.asm.tree.ClassNode;
 
 /**
@@ -54,6 +55,7 @@ public final class ThaumcraftMergePatcher implements LegacyClassPatcher {
         if (FluxScrubberLink.apply(node, minecraftVersion) > 0) notes.add(FluxScrubberLink.NOTE);
         if (ResearchSyncHooks.apply(node, minecraftVersion) > 0) notes.add(ResearchSyncHooks.NOTE);
         if (CrucibleInfusionMerge.apply(node, minecraftVersion) > 0) notes.add(CrucibleInfusionMerge.NOTE);
+        HookCalls.erase(node); // the runtime classes take and return legacy objects as Object
         return notes;
     }
 }

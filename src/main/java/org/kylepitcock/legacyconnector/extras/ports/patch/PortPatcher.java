@@ -7,12 +7,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import org.kylepitcock.legacyconnector.extras.patching.ExtrasSwitch;
-import org.kylepitcock.legacyconnector.loader.api.LegacyClassPatcher;
+import org.kylepitcock.legacyconnector.extras.patching.HookCalls;
+import org.kylepitcock.legacyconnector.api.loader.LegacyClassPatcher;
 import org.objectweb.asm.tree.ClassNode;
 
 /**
  * The port fixes as a Legacy Connector class patcher (loader API 1.0): runs in the loader, while the 1.7.10 jars are translated. Loaded in
- * the loader's own class loader, so this package uses only the loader API, ASM and the JDK. Obeys the Extras config file
+ * the loader's own class loader, so this package uses only the loader API ({@code org.kylepitcock.legacyconnector.api.loader}), ASM and the JDK. Obeys the Extras config file
  * ({@code enabled} and {@code features.port_fixes}) as it is on disk when the game starts.
  */
 public final class PortPatcher implements LegacyClassPatcher {
@@ -50,6 +51,7 @@ public final class PortPatcher implements LegacyClassPatcher {
                 notes.add("A fix of " + node.name + " was skipped (" + e + ")");
             }
         }
+        HookCalls.erase(node); // the hooks take and return legacy objects as Object
         return notes;
     }
 }
