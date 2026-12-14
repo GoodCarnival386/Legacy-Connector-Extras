@@ -155,22 +155,6 @@ final class NaturaFixes {
                     delegate(m, HOOKS, "workbenchUsable", "(Ljava/lang/Object;" + player + ")Z");
                     return true;
                 }),
-                PortFix.of(P + "Natura", "Cows and sheep follow barley only (every Natura plant item tempted them: flour, cotton, sulfur, string...)", (c, a) -> {
-                    MethodNode m = a.method("spawnEvent");
-                    AbstractInsnNode[] r = one(m, type(Opcodes.NEW, "/entity/ai/EntityAITempt"), op(Opcodes.DUP), op(Opcodes.ALOAD), field(Opcodes.GETFIELD, "entity"),
-                            type(Opcodes.CHECKCAST, "/entity/EntityCreature"), op(Opcodes.LDC), field(Opcodes.GETSTATIC, "plantItem"), op(Opcodes.ICONST_0),
-                            i -> i.getOpcode() == Opcodes.INVOKESPECIAL && i instanceof MethodInsnNode mi && mi.owner.endsWith("/entity/ai/EntityAITempt"),
-                            call("addTask"));
-                    if (r == null) return false;
-                    MethodInsnNode init = (MethodInsnNode) r[8];
-                    MethodInsnNode addTask = (MethodInsnNode) r[9];
-                    org.objectweb.asm.Type[] taskArgs = org.objectweb.asm.Type.getArgumentTypes(addTask.desc); // (int priority, EntityAIBase task)
-                    if (taskArgs.length != 2) return false;
-                    String base = taskArgs[1].getDescriptor();
-                    remove(m, r[0], r[1]);
-                    replace(m, init, hook(HOOKS, "barleyTempt", init.desc.substring(0, init.desc.indexOf(')') + 1) + base));
-                    return true;
-                }),
                 PortFix.of(P + "blocks/trees/NSaplingBlock", "A redwood grows only from its grove: 40 redwood saplings in the 7x7 around it, all used up (one sapling or bone meal grew a whole redwood, and a ripe grove lost its saplings without growing)", (c, a) -> {
                     String world = a.mcDesc("net/minecraft/world/World");
                     String block = a.mcDesc("net/minecraft/block/Block");

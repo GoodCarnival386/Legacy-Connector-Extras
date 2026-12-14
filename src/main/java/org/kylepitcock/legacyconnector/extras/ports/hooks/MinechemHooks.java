@@ -11,22 +11,30 @@ import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
 import java.util.concurrent.ConcurrentHashMap;
-import legacyconnector.v1_7_10.cpw.mods.fml.common.network.simpleimpl.MessageContext;
-import legacyconnector.v1_7_10.net.minecraft.entity.Entity;
-import legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer;
-import legacyconnector.v1_7_10.net.minecraft.inventory.Container;
-import legacyconnector.v1_7_10.net.minecraft.inventory.IInventory;
-import legacyconnector.v1_7_10.net.minecraft.inventory.Slot;
-import legacyconnector.v1_7_10.net.minecraft.item.Item;
-import legacyconnector.v1_7_10.net.minecraft.item.ItemStack;
-import legacyconnector.v1_7_10.net.minecraft.tileentity.TileEntity;
-import legacyconnector.v1_7_10.net.minecraft.world.World;
-import legacyconnector.v1_7_10.net.minecraftforge.client.event.RenderGameOverlayEvent;
-import legacyconnector.v1_7_10.net.minecraftforge.fluids.FluidStack;
+import org.kylepitcock.legacyconnector.api.LegacyAccess;
+import org.kylepitcock.legacyconnector.extras.legacy.Mc;
 
-/** MOD-SPECIFIC: runtime side of the MineChem fixes ({@code loader/.../compat/ports/MinechemFixes}). */
+/**
+ * MOD-SPECIFIC: runtime side of the MineChem fixes ({@code loader/.../compat/ports/MinechemFixes}). Legacy objects are {@code Object}s,
+ * reached through the public addon API ({@link Mc}).
+ */
 public final class MinechemHooks {
     private MinechemHooks() {}
+
+    /** The 1.7.10 classes these hooks test against (looked up once, when a hook first needs them). */
+    private static final class Legacy {
+        static final Class<?> STACK = Mc.V1_7_10.cls("net.minecraft.item.ItemStack");
+        static final Class<?> SLOT = Mc.V1_7_10.cls("net.minecraft.inventory.Slot");
+        static final Class<?> CONTAINER = Mc.V1_7_10.cls("net.minecraft.inventory.Container");
+        static final Class<?> INVENTORY = Mc.V1_7_10.cls("net.minecraft.inventory.IInventory");
+        static final Class<?> MESSAGE_CONTEXT = Mc.V1_7_10.cls("cpw.mods.fml.common.network.simpleimpl.MessageContext");
+        static final Class<?> OVERLAY_EVENT = Mc.V1_7_10.cls("net.minecraftforge.client.event.RenderGameOverlayEvent");
+        static final Class<?> GL11 = Mc.V1_7_10.cls("org.lwjgl.opengl.GL11");
+    }
+
+    private static boolean isStack(Object o) {
+        return Legacy.STACK.isInstance(o);
+    }
 
     private static java.lang.reflect.Method recipeSizeUncached;
     private static int recipeSizeNesting;
@@ -110,14 +118,16 @@ public final class MinechemHooks {
             return;
         }
         if (!(buffer instanceof Collection<?> stacks)) return;
-        for (Object o : stacks) if (o instanceof ItemStack s && ItemStack.mcc$get$stackSize(s) > 0) drops.add(s);
+        for (Object o : stacks) if (isStack(o) && Mc.count(o) > 0) drops.add(o);
         stacks.clear();
     }
 
     /** PolytoolContainer.onContainerClosed: the item left in the infusion slot goes back to the player (it was deleted). */
-    public static void polytoolClosed(Object container, EntityPlayer player) {
-        if (!(container instanceof Container c) || c.inventorySlots.isEmpty() || !(c.inventorySlots.get(0) instanceof Slot slot)) return;
-        PortHooks.returnSlot(slot.inventory, player, 0);
+    public static void polytoolClosed(Object container, Object player) {
+        if (!Legacy.CONTAINER.isInstance(container)) return;
+        List<?> slots = slots(container);
+        if (slots.isEmpty() || !Legacy.SLOT.isInstance(slots.get(0))) return;
+        PortHooks.returnSlot(Mc.get(slots.get(0), "inventory"), player, 0);
     }
 
     // ------------------------------------------------------------------ synthesis grid
@@ -127,16 +137,16 @@ public final class MinechemHooks {
      * item is replaced by the held item (1.7.10 added the count to whatever the cell held). The cell is read through the slot's own index
      * (1.7.10 used the container index, the same number in MineChem's only fake-slot container).
      */
-    public static void ghostAdd(Object container, ItemStack held, Slot slot, int amount) {
+    public static void ghostAdd(Object container, Object held, Object slot, int amount) {
         if (held == null || slot == null) return;
-        ItemStack inSlot = slot.getStack();
+        Object inSlot = Mc.call(slot, "getStack");
         if (inSlot != null && sameKind(inSlot, held)) {
-            ItemStack.mcc$set$stackSize(inSlot, Math.min(ItemStack.mcc$get$stackSize(inSlot) + amount, slot.inventory.getInventoryStackLimit()));
+            Mc.setCount(inSlot, Math.min(Mc.count(inSlot) + amount, Mc.callInt(Mc.get(slot, "inventory"), "getInventoryStackLimit")));
             return;
         }
-        ItemStack copy = held.copy();
-        ItemStack.mcc$set$stackSize(copy, amount);
-        slot.putStack(copy);
+        Object copy = Mc.call(held, "copy");
+        Mc.setCount(copy, amount);
+        Mc.call(slot, "putStack", copy);
     }
 
     /**
@@ -145,72 +155,83 @@ public final class MinechemHooks {
      * about half, and stacks that did not fit were lost.
      */
     public static void synthesisCraftMax(Object container) {
-        if (!(container instanceof Container c)) return;
+        if (!Legacy.CONTAINER.isInstance(container)) return;
         Object tile;
         try {
             tile = Reflect.get(container, "synthesis");
         } catch (IllegalStateException e) {
             return;
         }
-        if (!(tile instanceof IInventory inv)) return;
-        int first = inv.getSizeInventory();
+        if (!Legacy.INVENTORY.isInstance(tile)) return;
+        int first = Mc.callInt(tile, "getSizeInventory");
         for (int crafts = 0; crafts < 64 * 64; crafts++) {
-            if (!(invoke0(tile, "getOutputTemplate") instanceof ItemStack template) || ItemStack.mcc$get$stackSize(template) <= 0) return;
-            if (room(c, first, template) < ItemStack.mcc$get$stackSize(template)) return;
+            Object template = invoke0(tile, "getOutputTemplate");
+            if (!isStack(template) || Mc.count(template) <= 0) return;
+            if (room(container, first, template) < Mc.count(template)) return;
             if (!(Reflect.call(tile, "getOutput", int.class, 1) instanceof List<?> out)) return;
             boolean crafted = false;
-            for (Object o : out) {
-                if (!(o instanceof ItemStack s) || ItemStack.mcc$get$stackSize(s) <= 0) continue;
+            for (Object s : out) {
+                if (!isStack(s) || Mc.count(s) <= 0) continue;
                 crafted = true;
-                merge(c, first, s);
+                merge(container, first, s);
             }
             if (!crafted) return;
         }
     }
 
-    private static boolean sameKind(ItemStack a, ItemStack b) {
-        Item item = a.getItem();
-        return item != null && item == b.getItem() && (!item.getHasSubtypes() || a.getItemDamage() == b.getItemDamage()) && ItemStack.areItemStackTagsEqual(a, b);
+    /** A container's {@code inventorySlots}. */
+    private static List<?> slots(Object container) {
+        return Mc.get(container, "inventorySlots") instanceof List<?> l ? l : List.of();
     }
 
-    private static int limit(Slot slot, ItemStack stack) {
-        return Math.min(stack.getMaxStackSize(), slot.getSlotStackLimit());
+    private static boolean sameKind(Object a, Object b) {
+        Object item = Mc.item(a);
+        return item != null && item == Mc.item(b) && (!Mc.callBool(item, "getHasSubtypes") || Mc.damage(a) == Mc.damage(b))
+                && Boolean.TRUE.equals(LegacyAccess.invokeStatic(Legacy.STACK, "areItemStackTagsEqual", a, b));
+    }
+
+    private static int limit(Object slot, Object stack) {
+        return Math.min(Mc.callInt(stack, "getMaxStackSize"), Mc.callInt(slot, "getSlotStackLimit"));
     }
 
     /** How many of {@code stack} the container's slots from {@code first} on can take. */
-    private static int room(Container c, int first, ItemStack stack) {
+    private static int room(Object container, int first, Object stack) {
+        List<?> slots = slots(container);
         int room = 0;
-        for (int i = first; i < c.inventorySlots.size(); i++) {
-            if (!(c.inventorySlots.get(i) instanceof Slot slot)) continue;
-            ItemStack in = slot.getStack();
+        for (int i = first; i < slots.size(); i++) {
+            Object slot = slots.get(i);
+            if (!Legacy.SLOT.isInstance(slot)) continue;
+            Object in = Mc.call(slot, "getStack");
             if (in == null) {
-                if (slot.isItemValid(stack)) room += limit(slot, stack);
+                if (Mc.callBool(slot, "isItemValid", stack)) room += limit(slot, stack);
             } else if (sameKind(in, stack)) {
-                room += Math.max(0, limit(slot, stack) - ItemStack.mcc$get$stackSize(in));
+                room += Math.max(0, limit(slot, stack) - Mc.count(in));
             }
         }
         return room;
     }
 
     /** Container.mergeItemStack(stack, first, end, true): tops up matching stacks, then fills empty slots, from the last slot back. */
-    private static void merge(Container c, int first, ItemStack stack) {
-        for (int pass = 0; pass < 2 && ItemStack.mcc$get$stackSize(stack) > 0; pass++) {
-            for (int i = c.inventorySlots.size() - 1; i >= first && ItemStack.mcc$get$stackSize(stack) > 0; i--) {
-                if (!(c.inventorySlots.get(i) instanceof Slot slot)) continue;
-                ItemStack in = slot.getStack();
-                int size = ItemStack.mcc$get$stackSize(stack);
+    private static void merge(Object container, int first, Object stack) {
+        List<?> slots = slots(container);
+        for (int pass = 0; pass < 2 && Mc.count(stack) > 0; pass++) {
+            for (int i = slots.size() - 1; i >= first && Mc.count(stack) > 0; i--) {
+                Object slot = slots.get(i);
+                if (!Legacy.SLOT.isInstance(slot)) continue;
+                Object in = Mc.call(slot, "getStack");
+                int size = Mc.count(stack);
                 if (pass == 0 && in != null && sameKind(in, stack)) {
-                    int move = Math.min(size, limit(slot, stack) - ItemStack.mcc$get$stackSize(in));
+                    int move = Math.min(size, limit(slot, stack) - Mc.count(in));
                     if (move <= 0) continue;
-                    ItemStack.mcc$set$stackSize(in, ItemStack.mcc$get$stackSize(in) + move);
-                    ItemStack.mcc$set$stackSize(stack, size - move);
-                    slot.onSlotChanged();
-                } else if (pass == 1 && in == null && slot.isItemValid(stack)) {
+                    Mc.setCount(in, Mc.count(in) + move);
+                    Mc.setCount(stack, size - move);
+                    Mc.call(slot, "onSlotChanged");
+                } else if (pass == 1 && in == null && Mc.callBool(slot, "isItemValid", stack)) {
                     int move = Math.min(size, limit(slot, stack));
-                    ItemStack put = stack.copy();
-                    ItemStack.mcc$set$stackSize(put, move);
-                    ItemStack.mcc$set$stackSize(stack, size - move);
-                    slot.putStack(put);
+                    Object put = Mc.call(stack, "copy");
+                    Mc.setCount(put, move);
+                    Mc.setCount(stack, size - move);
+                    Mc.call(slot, "putStack", put);
                 }
             }
         }
@@ -237,10 +258,12 @@ public final class MinechemHooks {
      * within reach of the decomposer can dump it.
      */
     public static Object decomposerDump(Object handler, Object message, Object context) {
-        if (!(context instanceof MessageContext ctx) || ctx.getServerHandler() == null || message == null) return null;
-        EntityPlayer player = ctx.getServerHandler().playerEntity;
-        World world = player == null ? null : Entity.mcc$get$worldObj(player);
-        if (world == null || world.isRemote) return null;
+        if (!Legacy.MESSAGE_CONTEXT.isInstance(context) || message == null) return null;
+        Object netHandler = Mc.call(context, "getServerHandler");
+        if (netHandler == null) return null;
+        Object player = Mc.get(netHandler, "playerEntity");
+        Object world = player == null ? null : Mc.V1_7_10.worldOf(player);
+        if (world == null || Mc.isRemote(world)) return null;
         int x, y, z;
         try {
             x = (Integer) Reflect.get(message, "posX");
@@ -249,8 +272,8 @@ public final class MinechemHooks {
         } catch (IllegalStateException | ClassCastException e) {
             return null;
         }
-        if (player.getDistanceSq(x + 0.5, y + 0.5, z + 0.5) > 64.0) return null;
-        TileEntity tile = world.getTileEntity(x, y, z);
+        if (Mc.callDouble(player, "getDistanceSq", x + 0.5, y + 0.5, z + 0.5) > 64.0) return null;
+        Object tile = Mc.call(world, "getTileEntity", x, y, z);
         if (tile == null || !isA(tile.getClass(), "minechem.tileentity.decomposer.DecomposerTileEntity")) return null;
         invoke0(tile, "dumpFluid");
         try {
@@ -262,15 +285,21 @@ public final class MinechemHooks {
     }
 
     /** GuiFluidTank.draw: the fluid is drawn in its colour (1.7.10 drew every fluid untinted). */
-    public static void fluidTint(FluidStack stack) {
-        if (stack == null || stack.getFluid() == null) return;
-        int rgb = stack.getFluid().getColor(stack);
-        legacyconnector.v1_7_10.org.lwjgl.opengl.GL11.glColor4f((rgb >> 16 & 0xFF) / 255.0F, (rgb >> 8 & 0xFF) / 255.0F, (rgb & 0xFF) / 255.0F, 1.0F);
+    public static void fluidTint(Object stack) {
+        Object fluid = stack == null ? null : Mc.call(stack, "getFluid");
+        if (fluid == null) return;
+        int rgb = Mc.callInt(fluid, "getColor", stack);
+        color((rgb >> 16 & 0xFF) / 255.0F, (rgb >> 8 & 0xFF) / 255.0F, (rgb & 0xFF) / 255.0F);
     }
 
     /** GuiFluidTank.draw: white again before the tank's own textures. */
     public static void whiteTint() {
-        legacyconnector.v1_7_10.org.lwjgl.opengl.GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+        color(1.0F, 1.0F, 1.0F);
+    }
+
+    /** {@code GL11.glColor4f(r, g, b, 1)} as legacy code calls it. */
+    private static void color(float r, float g, float b) {
+        LegacyAccess.invokeStatic(Legacy.GL11, "glColor4f", r, g, b, 1.0F);
     }
 
     // ------------------------------------------------------------------ fuel
@@ -279,14 +308,16 @@ public final class MinechemHooks {
      * MinechemFuelHandler.getBurnTime: a chemical bucket is looked up as its tube (fuel values are registered per tube; the handler then
      * multiplies by 8 for a bucket, but the bucket itself was never found, so it never burned).
      */
-    public static ItemStack fuelStack(ItemStack stack) {
-        Item item = stack == null ? null : stack.getItem();
+    public static Object fuelStack(Object stack) {
+        Object item = Mc.item(stack);
         if (item == null || !isA(item.getClass(), "minechem.item.bucket.MinechemBucketItem")) return stack;
         try {
             Object chemical = Reflect.get(item, "chemical");
             if (chemical == null) return stack;
             Method create = staticMethod(item.getClass().getClassLoader(), "minechem.utils.MinechemUtil", "createItemStack");
-            return create != null && create.invoke(null, chemical, 1) instanceof ItemStack tube && tube.getItem() != null ? tube : stack;
+            if (create == null) return stack;
+            Object tube = create.invoke(null, chemical, 1);
+            return isStack(tube) && Mc.item(tube) != null ? tube : stack;
         } catch (ReflectiveOperationException | IllegalStateException | IllegalArgumentException e) {
             return stack;
         }
@@ -301,7 +332,7 @@ public final class MinechemHooks {
      * RenderGameOverlayEvent never fires; the fix registers it on the Forge bus, which posts the event for every HUD element.
      */
     public static void deliriumOverlay(Object mod, Object event) {
-        if (mod == null || !(event instanceof RenderGameOverlayEvent e) || e.type != RenderGameOverlayEvent.ElementType.ALL) return;
+        if (mod == null || !Legacy.OVERLAY_EVENT.isInstance(event) || !(Mc.get(event, "type") instanceof Enum<?> type) || !type.name().equals("ALL")) return;
         try {
             Method m = renderEffects;
             if (m == null) {
