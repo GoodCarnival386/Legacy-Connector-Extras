@@ -3,8 +3,8 @@
  */
 package org.kylepitcock.legacyconnector.extras.ports.hooks;
 
-import legacyconnector.v1_7_10.net.minecraft.block.Block;
-import legacyconnector.v1_7_10.net.minecraft.world.World;
+import org.kylepitcock.legacyconnector.api.LegacyWorlds;
+import org.kylepitcock.legacyconnector.extras.legacy.Mc;
 
 /** MOD-SPECIFIC: runtime side of the Alfheim fixes ({@code loader/.../compat/ports/AlfheimFixes}). */
 public final class AlfheimHooks {
@@ -16,10 +16,10 @@ public final class AlfheimHooks {
     }
 
     /** BlockRainbowGrass.fertilize: the Bifrost double plant needs a free (replaceable) block above, like every vanilla double plant. */
-    public static boolean doublePlantFits(Block plant, World world, int x, int y, int z) {
-        if (plant == null || world == null || !plant.canPlaceBlockAt(world, x, y, z)) return false;
-        if (y + 1 > (org.kylepitcock.legacyconnector.api.LegacyWorlds.topY(world) - 1)) return false;
-        return world.getBlock(x, y + 1, z).isReplaceable(world, x, y + 1, z);
+    public static boolean doublePlantFits(Object plant, Object world, int x, int y, int z) {
+        if (plant == null || world == null || !Mc.callBool(plant, "canPlaceBlockAt", world, x, y, z)) return false;
+        if (y + 1 > (LegacyWorlds.topY(world) - 1)) return false;
+        return Mc.callBool(Mc.call(world, "getBlock", x, y + 1, z), "isReplaceable", world, x, y + 1, z);
     }
 
     /** AModNatural.generateMana: {@code ticks % (delay * slowdown)}; 1.7.10 wrote {@code ticks % delay * slowdown}, so the 10x slower rate never applied. */

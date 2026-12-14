@@ -5,32 +5,23 @@ package org.kylepitcock.legacyconnector.extras.ports.hooks;
 
 import java.util.ArrayList;
 import java.util.List;
-import legacyconnector.v1_7_10.net.minecraft.block.Block;
-import legacyconnector.v1_7_10.net.minecraft.block.BlockBed;
-import legacyconnector.v1_7_10.net.minecraft.block.BlockDoor;
-import legacyconnector.v1_7_10.net.minecraft.block.BlockDoublePlant;
-import legacyconnector.v1_7_10.net.minecraft.entity.Entity;
-import legacyconnector.v1_7_10.net.minecraft.entity.EntityHanging;
-import legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer;
-import legacyconnector.v1_7_10.net.minecraft.entity.player.PlayerCapabilities;
-import legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagCompound;
-import legacyconnector.v1_7_10.net.minecraft.tileentity.TileEntity;
-import legacyconnector.v1_7_10.net.minecraft.util.ChunkCoordinates;
-import legacyconnector.v1_7_10.net.minecraft.world.World;
-import legacyconnector.v1_7_10.net.minecraftforge.client.IItemRenderer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.Tag;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BedPart;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
+import org.kylepitcock.legacyconnector.extras.legacy.Mc;
 
 /** MOD-SPECIFIC: runtime side of the GeoChests fixes ({@code loader/.../compat/ports/GeoChestsFixes}). */
 public final class GeoChestsHooks {
+    private static final Mc MC = Mc.V1_7_10;
+    /** NBT type id of a compound (1.7.10 {@code Constants.NBT.TAG_COMPOUND}). */
+    private static final int TAG_COMPOUND = 10;
+
     private GeoChestsHooks() {}
 
     /**
@@ -51,10 +42,12 @@ public final class GeoChestsHooks {
      * A stored entity coming back next to its live copy gets a fresh UUID (the modern level refuses a second entity with the same UUID,
      * so it was lost; 1.7.10 allowed duplicates).
      */
-    public static void freshUuid(World world, Entity entity) {
-        if (world == null || entity == null || entity.mcc$entity == null) return;
-        if (!(world.mcc$liveLevel() instanceof net.minecraft.server.level.ServerLevel level)) return;
-        if (level.getEntity(entity.mcc$entity.getUUID()) != null) entity.mcc$entity.setUUID(java.util.UUID.randomUUID());
+    public static void freshUuid(Object world, Object entity) {
+        Entity modern = Mc.entity(entity);
+        if (world == null || modern == null) return;
+        ServerLevel level = MC.serverLevel(world);
+        if (level == null) return;
+        if (level.getEntity(modern.getUUID()) != null) modern.setUUID(java.util.UUID.randomUUID());
     }
 
     // ------------------------------------------------------------------ two-block blocks on the cube edge
@@ -65,11 +58,13 @@ public final class GeoChestsHooks {
      * is doubled. 1.7.10 did this only for the upper half of a tall plant on the bottom layer.
      */
     public static int twoBlockId(Object chest, int id, int x, int y, int z, ArrayList<?> exclude) {
-        if (id <= 0 || !(chest instanceof TileEntity te) || te.worldObj == null) return id;
+        if (id <= 0 || !MC.is(chest, "net.minecraft.tileentity.TileEntity")) return id;
+        Object world = Mc.get(chest, "worldObj"); // a real field of the legacy TileEntity
+        if (world == null) return id;
         try {
-            int[] partner = partnerOf(te.worldObj, x, y, z);
+            int[] partner = partnerOf(world, x, y, z);
             if (partner == null) return id;
-            if (inCube(chest, te, partner[0], partner[1], partner[2]) && !excluded(exclude, partner[0], partner[1], partner[2])) return id;
+            if (inCube(chest, partner[0], partner[1], partner[2]) && !excluded(exclude, partner[0], partner[1], partner[2])) return id;
             return 0;
         } catch (RuntimeException e) {
             return id;
@@ -81,9 +76,12 @@ public final class GeoChestsHooks {
         return id == 0 ? 0 : meta;
     }
 
-    /** The other half of a two-block block at x, y, z, or null: the modern state's half or bed part, else the legacy door/plant/bed metadata. */
-    private static int[] partnerOf(World world, int x, int y, int z) {
-        var level = world.mcc$liveLevel();
+    /**
+     * The other half of a two-block block at x, y, z, or null: the modern state's half or bed part (of the server level the world stands for),
+     * else the legacy door/plant/bed metadata.
+     */
+    private static int[] partnerOf(Object world, int x, int y, int z) {
+        ServerLevel level = MC.serverLevel(world);
         if (level != null) {
             BlockState s = level.getBlockState(new BlockPos(x, y, z));
             if (s.hasProperty(BlockStateProperties.DOUBLE_BLOCK_HALF)) {
@@ -95,23 +93,25 @@ public final class GeoChestsHooks {
                 return new int[] {x + f.getStepX(), y, z + f.getStepZ()};
             }
         }
-        Block block = world.getBlock(x, y, z);
-        int meta = world.getBlockMetadata(x, y, z);
-        if (block instanceof BlockDoor || block instanceof BlockDoublePlant) return new int[] {x, (meta & 8) != 0 ? y - 1 : y + 1, z};
-        if (block instanceof BlockBed) {
-            int[] toHead = BlockBed.bedDirections[meta & 3];
-            int sign = BlockBed.isBlockHeadOfBed(meta) ? -1 : 1;
+        Object block = Mc.call(world, "getBlock", x, y, z);
+        int meta = Mc.callInt(world, "getBlockMetadata", x, y, z);
+        if (MC.is(block, "net.minecraft.block.BlockDoor") || MC.is(block, "net.minecraft.block.BlockDoublePlant")) return new int[] {x, (meta & 8) != 0 ? y - 1 : y + 1, z};
+        if (MC.is(block, BED)) {
+            int[] toHead = ((int[][]) MC.stat(BED, "bedDirections"))[meta & 3];
+            int sign = Boolean.TRUE.equals(MC.callStatic(BED, "isBlockHeadOfBed", meta)) ? -1 : 1;
             return new int[] {x + sign * toHead[0], y, z + sign * toHead[1]};
         }
         return null;
     }
 
+    private static final String BED = "net.minecraft.block.BlockBed";
+
     /** Whether x, y, z is in the chest's swap cube (the cells calculateBlocksToSwap walks). */
-    private static boolean inCube(Object chest, TileEntity te, int x, int y, int z) {
+    private static boolean inCube(Object chest, int x, int y, int z) {
         int size = (Integer) Reflect.get(chest, "m_size");
-        int x0 = te.xCoord + (Integer) Reflect.get(chest, "m_iMin");
-        int z0 = te.zCoord + (Integer) Reflect.get(chest, "m_jMin");
-        int y0 = te.yCoord + (Integer) Reflect.get(chest, "m_kMin") + (Boolean.TRUE.equals(Reflect.get(chest, "m_digDown")) ? 1 - size : 0);
+        int x0 = Mc.getInt(chest, "xCoord") + (Integer) Reflect.get(chest, "m_iMin");
+        int z0 = Mc.getInt(chest, "zCoord") + (Integer) Reflect.get(chest, "m_jMin");
+        int y0 = Mc.getInt(chest, "yCoord") + (Integer) Reflect.get(chest, "m_kMin") + (Boolean.TRUE.equals(Reflect.get(chest, "m_digDown")) ? 1 - size : 0);
         return x >= x0 && x < x0 + size && y >= y0 && y < y0 + size && z >= z0 && z < z0 + size;
     }
 
@@ -136,11 +136,11 @@ public final class GeoChestsHooks {
      */
     @SuppressWarnings("unchecked")
     public static boolean addOrDropHanging(List<?> list, Object e) {
-        if (e instanceof EntityHanging hanging) {
-            World world = Entity.mcc$get$worldObj(hanging);
-            if (world != null && !world.isRemote && !hanging.onValidSurface()) {
-                hanging.onBroken(null);
-                hanging.setDead();
+        if (MC.is(e, "net.minecraft.entity.EntityHanging")) {
+            Object world = MC.worldOf(e);
+            if (world != null && !Mc.isRemote(world) && !Mc.callBool(e, "onValidSurface")) {
+                Mc.call(e, "onBroken", (Object) null);
+                Mc.call(e, "setDead");
                 return false;
             }
         }
@@ -153,16 +153,15 @@ public final class GeoChestsHooks {
      * getDescriptionPacket: the client copy keeps the stored blocks, items and options (the GUI shows them) and leaves out the stored block
      * entities ({@code B} of every cell) and mobs ({@code e}, {@code k}), which only the server uses.
      */
-    public static void clientTag(NBTTagCompound tag) {
+    public static void clientTag(Object tag) {
         if (tag == null) return;
-        CompoundTag t = tag.mcc$modern();
-        if (t == null) return;
-        t.remove("e");
-        t.remove("k");
-        ListTag layers = t.getList("i", Tag.TAG_COMPOUND);
-        for (int l = 0; l < layers.size(); l++) {
-            ListTag cells = layers.getCompound(l).getList("j", Tag.TAG_COMPOUND);
-            for (int c = 0; c < cells.size(); c++) cells.getCompound(c).remove("B");
+        // the legacy tag's own methods: the lists and compounds they return are views of the same tag
+        Mc.call(tag, "removeTag", "e");
+        Mc.call(tag, "removeTag", "k");
+        Object layers = Mc.call(tag, "getTagList", "i", TAG_COMPOUND);
+        for (int l = 0, n = Mc.callInt(layers, "tagCount"); l < n; l++) {
+            Object cells = Mc.call(Mc.call(layers, "getCompoundTagAt", l), "getTagList", "j", TAG_COMPOUND);
+            for (int c = 0, m = Mc.callInt(cells, "tagCount"); c < m; c++) Mc.call(Mc.call(cells, "getCompoundTagAt", c), "removeTag", "B");
         }
     }
 
@@ -174,8 +173,8 @@ public final class GeoChestsHooks {
      * GeoChest.removedByPlayer: {@code dropChestAsItemWithNBT(world, x, y, z)}, skipped for a creative player breaking a chest that holds
      * nothing (no stored block, mob or name). 1.7.10 dropped every geochest broken in creative.
      */
-    public static void dropChest(Object block, World world, int x, int y, int z, EntityPlayer player) {
-        if (player != null && PlayerCapabilities.mcc$get$isCreativeMode(player.capabilities) && isEmpty(world.getTileEntity(x, y, z))) return;
+    public static void dropChest(Object block, Object world, int x, int y, int z, Object player) {
+        if (player != null && Mc.creative(player) && isEmpty(Mc.call(world, "getTileEntity", x, y, z))) return;
         try {
             java.lang.reflect.Method m = dropMethod;
             if (m == null || !m.getDeclaringClass().isInstance(block)) {
@@ -195,7 +194,7 @@ public final class GeoChestsHooks {
     private static java.lang.reflect.Method findDrop(Class<?> cls) {
         for (Class<?> c = cls; c != null; c = c.getSuperclass()) {
             try {
-                java.lang.reflect.Method m = c.getDeclaredMethod("dropChestAsItemWithNBT", World.class, int.class, int.class, int.class);
+                java.lang.reflect.Method m = c.getDeclaredMethod("dropChestAsItemWithNBT", MC.cls("net.minecraft.world.World"), int.class, int.class, int.class);
                 m.setAccessible(true);
                 return m;
             } catch (NoSuchMethodException e) {
@@ -232,21 +231,21 @@ public final class GeoChestsHooks {
      * GeobedBlock.onSuccessfulSleep: the player's forced respawn point becomes the free spot beside the geobed (above it when there is
      * none), the native way. A later normal bed replaces it as usual; 1.7.10 kept its own point and teleported there on every respawn.
      */
-    public static void geobedSpawn(EntityPlayer player, int x, int y, int z) {
+    public static void geobedSpawn(Object player, int x, int y, int z) {
         if (player == null) return;
-        World world = Entity.mcc$get$worldObj(player);
-        if (world == null || world.isRemote) return;
-        ChunkCoordinates spot = BlockBed.getSafeExitLocation(world, x, y, z, 0);
-        player.setSpawnChunk(spot != null ? spot : new ChunkCoordinates(x, y + 1, z), true);
+        Object world = MC.worldOf(player);
+        if (world == null || Mc.isRemote(world)) return;
+        Object spot = MC.callStatic(BED, "getSafeExitLocation", world, x, y, z, 0);
+        Mc.call(player, "setSpawnChunk", spot != null ? spot : MC.make("net.minecraft.util.ChunkCoordinates", x, y + 1, z), true);
     }
 
     /**
      * RespawnEventListener: whether the geobed teleport runs. Only for a player whose last bed was a geobed and who has no respawn point
      * (data saved before the geobed set one); with a point the game's own respawn already put the player there or at a later bed.
      */
-    public static boolean geobedTeleport(boolean lastBedGeo, EntityPlayer player) {
+    public static boolean geobedTeleport(boolean lastBedGeo, Object player) {
         if (!lastBedGeo) return false;
-        if (player != null && player.mcc$entity instanceof net.minecraft.server.level.ServerPlayer sp) return sp.getRespawnPosition() == null;
+        if (Mc.entity(player) instanceof net.minecraft.server.level.ServerPlayer sp) return sp.getRespawnPosition() == null;
         return true;
     }
 
@@ -257,6 +256,7 @@ public final class GeoChestsHooks {
      * on the origin, so the model (a 0..1 cube) is moved back by half a block; held, the space is the 0..1 cube already.
      */
     public static double itemOffset(Object type) {
-        return type == IItemRenderer.ItemRenderType.INVENTORY || type == IItemRenderer.ItemRenderType.ENTITY ? -0.5 : 0.0;
+        return type instanceof Enum<?> e && e.getDeclaringClass() == MC.find("net.minecraftforge.client.IItemRenderer$ItemRenderType")
+                && (e.name().equals("INVENTORY") || e.name().equals("ENTITY")) ? -0.5 : 0.0;
     }
 }

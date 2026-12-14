@@ -3,19 +3,16 @@
  */
 package org.kylepitcock.legacyconnector.extras.ports.hooks;
 
-import legacyconnector.v1_7_10.net.minecraft.block.Block;
-import legacyconnector.v1_7_10.net.minecraft.block.material.Material;
-import legacyconnector.v1_7_10.net.minecraft.entity.Entity;
-import legacyconnector.v1_7_10.net.minecraft.entity.EntityLivingBase;
-import legacyconnector.v1_7_10.net.minecraft.inventory.IInventory;
-import legacyconnector.v1_7_10.net.minecraft.item.Item;
-import legacyconnector.v1_7_10.net.minecraft.item.ItemStack;
-import legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagCompound;
-import legacyconnector.v1_7_10.net.minecraft.world.IBlockAccess;
-import legacyconnector.v1_7_10.net.minecraft.world.World;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.LivingEntity;
+import org.kylepitcock.legacyconnector.api.LegacyBlocks;
+import org.kylepitcock.legacyconnector.api.LegacyWorlds;
+import org.kylepitcock.legacyconnector.extras.legacy.Mc;
 
 /** MOD-SPECIFIC: runtime side of the Hardcore Ender Expansion fixes ({@code loader/.../compat/ports/HardcoreEnderExpansionFixes}). */
 public final class HardcoreEnderExpansionHooks {
+    private static final Mc MC = Mc.V1_7_10;
+
     private HardcoreEnderExpansionHooks() {}
 
     // ------------------------------------------------------------------ Death flower
@@ -52,16 +49,16 @@ public final class HardcoreEnderExpansionHooks {
     // ------------------------------------------------------------------ Ender Eye, Ender Demon
 
     /** EntityMiniBossEnderEye.readEntityFromNBT: the saved sleep state; an eye saved before the fix (no key) sleeps, as a new one does. */
-    public static boolean eyeAsleep(NBTTagCompound tag) {
-        return tag == null || !tag.hasKey("Asleep") || tag.getBoolean("Asleep");
+    public static boolean eyeAsleep(Object tag) {
+        return tag == null || !Mc.callBool(tag, "hasKey", "Asleep") || Mc.callBool(tag, "getBoolean", "Asleep");
     }
 
     /** EntityBossEnderDemon.onDeathUpdate: the death counter runs on the client too (the server counts it in the mod's own code). */
     public static void demonClientDeathTick(Object self) {
-        if (!(self instanceof EntityLivingBase demon)) return;
-        World world = Entity.mcc$get$worldObj(demon);
-        if (world == null || !world.isRemote) return;
-        EntityLivingBase.mcc$set$deathTime(demon, EntityLivingBase.mcc$get$deathTime(demon) + 1);
+        // EntityLivingBase.deathTime is the modern entity's
+        if (!(Mc.entity(self) instanceof LivingEntity demon) || !MC.is(self, "net.minecraft.entity.EntityLivingBase")) return;
+        if (!demon.level().isClientSide()) return;
+        demon.deathTime++;
     }
 
     // ------------------------------------------------------------------ Dragon egg, energy release
@@ -70,46 +67,50 @@ public final class HardcoreEnderExpansionHooks {
      * BlockDragonEggCustom.teleportNearby: the material of a candidate spot, or rock for a spot outside the world's build height or past its
      * border, so the egg never teleports where it cannot be placed (1.7.10 deleted it there).
      */
-    public static Material eggSpotMaterial(Object pos, IBlockAccess world) {
+    public static Object eggSpotMaterial(Object pos, Object world) {
         int x = (Integer) Reflect.get(pos, "x"), y = (Integer) Reflect.get(pos, "y"), z = (Integer) Reflect.get(pos, "z");
-        if (y < org.kylepitcock.legacyconnector.api.LegacyWorlds.bottomY(world) || y > (org.kylepitcock.legacyconnector.api.LegacyWorlds.topY(world) - 1)) return Material.rock;
-        if (world instanceof World w && w.mcc$liveLevel() != null && !w.mcc$liveLevel().getWorldBorder().isWithinBounds(new net.minecraft.core.BlockPos(x, y, z))) {
-            return Material.rock;
-        }
-        return world.getBlock(x, y, z).getMaterial();
+        if (y < LegacyWorlds.bottomY(world) || y > (LegacyWorlds.topY(world) - 1)) return rock();
+        ServerLevel level = MC.serverLevel(world);
+        if (level != null && !level.getWorldBorder().isWithinBounds(new net.minecraft.core.BlockPos(x, y, z))) return rock();
+        return Mc.call(Mc.call(world, "getBlock", x, y, z), "getMaterial");
+    }
+
+    private static Object rock() {
+        return MC.stat("net.minecraft.block.material.Material", "rock");
     }
 
     /**
      * EntityBlockFallingDragonEgg.onUpdate, before the egg is set where it landed: a block there that the egg cannot simply replace (a
      * torch, a slab, a rail) is broken with its drops, as a player breaking it would get them. 1.7.10 overwrote it without a drop.
      */
-    public static void eggLanding(Object pos, World world) {
-        if (pos == null || world == null || world.isRemote) return;
-        if (!(world.mcc$liveLevel() instanceof net.minecraft.server.level.ServerLevel level)) return;
+    public static void eggLanding(Object pos, Object world) {
+        if (pos == null || world == null || Mc.isRemote(world)) return;
+        ServerLevel level = MC.serverLevel(world);
+        if (level == null) return;
         int x = (Integer) Reflect.get(pos, "x"), y = (Integer) Reflect.get(pos, "y"), z = (Integer) Reflect.get(pos, "z");
         var at = new net.minecraft.core.BlockPos(x, y, z);
         if (!level.isInWorldBounds(at)) return;
         var state = level.getBlockState(at);
         if (state.isAir() || state.canBeReplaced() || state.is(net.minecraft.world.level.block.Blocks.DRAGON_EGG)
                 || state.is(net.minecraft.world.level.block.Blocks.MOVING_PISTON) || state.getDestroySpeed(level, at) < 0.0F) return;
-        if (world.getBlock(x, y, z) == legacyconnector.v1_7_10.net.minecraft.init.Blocks.dragon_egg) return;
+        if (Mc.call(world, "getBlock", x, y, z) == MC.stat("net.minecraft.init.Blocks", "dragon_egg")) return;
         level.destroyBlock(at, true);
     }
 
     /** EnergyChunkData.onUpdate: the released corrupted energy goes only into air (the spot is now in the chunk itself, not near the origin). */
-    public static boolean energyRelease(Object pos, World world, Block block, int meta) {
+    public static boolean energyRelease(Object pos, Object world, Object block, int meta) {
         int x = (Integer) Reflect.get(pos, "x"), y = (Integer) Reflect.get(pos, "y"), z = (Integer) Reflect.get(pos, "z");
-        if (world == null || !world.isAirBlock(x, y, z)) return false;
-        return world.setBlock(x, y, z, block, meta, 3);
+        if (world == null || !Mc.callBool(world, "isAirBlock", x, y, z)) return false;
+        return Mc.callBool(world, "setBlock", x, y, z, block, meta, 3);
     }
 
     // ------------------------------------------------------------------ Scorching Pickaxe
 
     /** canHarvestBlock: also every block a pickaxe mines (1.7.10 Forge knew the pickaxe level of only some blocks). */
-    public static boolean scorchingHarvest(boolean original, Block block) {
+    public static boolean scorchingHarvest(boolean original, Object block) {
         if (original || block == null) return original;
         try {
-            var modern = org.kylepitcock.legacyconnector.api.LegacyBlocks.fromLegacy(block, 0).orElse(null);
+            var modern = LegacyBlocks.fromLegacy(block, 0).orElse(null);
             return modern != null && modern.is(net.minecraft.tags.BlockTags.MINEABLE_WITH_PICKAXE);
         } catch (RuntimeException e) {
             return false;
@@ -117,31 +118,31 @@ public final class HardcoreEnderExpansionHooks {
     }
 
     /** getDigSpeed: ravaged smooth and glowing bricks mine at 16x, like ravaged bricks. */
-    public static float scorchingSpeed(float original, Block block, Block smooth, Block glow) {
+    public static float scorchingSpeed(float original, Object block, Object smooth, Object glow) {
         return block != null && (block == smooth || block == glow) ? 16.0F : original;
     }
 
     // ------------------------------------------------------------------ Enhanced brewing stand
 
     /** decrStackSize: takes {@code amount} from the slot and leaves the rest (1.7.10 took the whole stack). */
-    public static ItemStack brewingDecr(Object self, int slot, int amount) {
-        if (!(self instanceof IInventory inv)) return null;
-        ItemStack stack = inv.getStackInSlot(slot);
+    public static Object brewingDecr(Object self, int slot, int amount) {
+        if (!MC.is(self, "net.minecraft.inventory.IInventory")) return null;
+        Object stack = Mc.call(self, "getStackInSlot", slot);
         if (stack == null) return null;
-        if (ItemStack.mcc$get$stackSize(stack) <= amount) {
-            inv.setInventorySlotContents(slot, null);
-            inv.markDirty();
+        if (Mc.count(stack) <= amount) {
+            Mc.call(self, "setInventorySlotContents", slot, null);
+            Mc.call(self, "markDirty");
             return stack;
         }
-        ItemStack part = stack.splitStack(amount);
-        if (ItemStack.mcc$get$stackSize(stack) <= 0) inv.setInventorySlotContents(slot, null);
-        inv.markDirty();
+        Object part = Mc.call(stack, "splitStack", amount);
+        if (Mc.count(stack) <= 0) Mc.call(self, "setInventorySlotContents", slot, null);
+        Mc.call(self, "markDirty");
         return part;
     }
 
     /** isItemValidForSlot: the powder slot (4) takes only end powder, as in the GUI (the vanilla check let potions and bottles in). */
-    public static boolean brewingSlotValid(boolean original, int slot, ItemStack stack, Item endPowder) {
-        if (slot == 4) return stack != null && stack.getItem() == endPowder;
+    public static boolean brewingSlotValid(boolean original, int slot, Object stack, Object endPowder) {
+        if (slot == 4) return stack != null && Mc.item(stack) == endPowder;
         return original;
     }
 }

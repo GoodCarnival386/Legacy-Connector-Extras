@@ -5,7 +5,6 @@ package org.kylepitcock.legacyconnector.extras.ports.hooks;
 
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-import legacyconnector.v1_7_10.net.minecraft.item.ItemStack;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EquipmentSlotGroup;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
@@ -14,6 +13,8 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.component.ItemAttributeModifiers;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.ItemAttributeModifierEvent;
+import org.kylepitcock.legacyconnector.api.LegacyItems;
+import org.kylepitcock.legacyconnector.extras.legacy.Mc;
 
 /**
  * MOD-SPECIFIC (The Lord of the Rings Mod, Legacy 36.15): LOTR melee combat fitted to 1.21's attack cooldown, as the hand port did
@@ -82,16 +83,16 @@ public final class LotrCombat {
     /** The LOTR stats of a stack's item, or NONE for an item that is not one of LOTR's (its stats are per item, not per stack). */
     private static Stats stats(net.minecraft.world.item.ItemStack modern) {
         Class<?> stats = weaponStats;
-        ItemStack legacy = ItemStack.mcc$wrap(modern.copyWithCount(1));
-        if (stats == null || legacy == null || legacy.getItem() == null || legacy.getItem().getClass().getClassLoader() != stats.getClassLoader()
-                || !legacy.getItem().getClass().getName().startsWith("lotr.")) return NONE;
-        Class<?>[] arg = {ItemStack.class};
+        Object legacy = Mc.V1_7_10.stack(modern.copyWithCount(1));
+        Object item = Mc.item(legacy);
+        if (stats == null || item == null || item.getClass().getClassLoader() != stats.getClassLoader()
+                || !item.getClass().getName().startsWith("lotr.")) return NONE;
+        Class<?>[] arg = {Mc.V1_7_10.cls("net.minecraft.item.ItemStack")};
         if (!Boolean.TRUE.equals(Reflect.invoke(stats, "isMeleeWeapon", arg, legacy))) return NONE;
         float speed = ((Number) Reflect.invoke(stats, "getMeleeSpeed", arg, legacy)).floatValue();
         float reach = ((Number) Reflect.invoke(stats, "getMeleeReachFactor", arg, legacy)).floatValue();
         // a LOTR sword already lost the 1 damage at registration (items.modernCombat, ItemBridge): it is not taken twice
-        boolean fitted = legacy.getItem() instanceof legacyconnector.v1_7_10.net.minecraft.item.ItemSword
-                && !Double.isNaN(org.kylepitcock.legacyconnector.api.LegacyItems.attackSpeed(legacy.getItem()));
+        boolean fitted = Mc.V1_7_10.is(item, "net.minecraft.item.ItemSword") && !Double.isNaN(LegacyItems.attackSpeed(item));
         return new Stats(true, speed > 0 ? speed : 1F, reach > 0 ? reach : 1F, fitted);
     }
 }
