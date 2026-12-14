@@ -29,21 +29,24 @@ import org.objectweb.asm.tree.MethodNode;
 
 class PortPatcherTest {
     private static final String PATCH = "org/kylepitcock/legacyconnector/extras/ports/patch/";
+    /** Every package that runs in the loader's class loader (the class patchers and what they share). */
+    private static final List<String> LOADER_SIDE = List.of(PATCH, "org/kylepitcock/legacyconnector/extras/thaumcraft/patch/",
+            "org/kylepitcock/legacyconnector/extras/patching/");
 
-    /** The patch package runs in Legacy Connector's loader class loader: only the JDK, ASM, the loader API and itself. */
+    /** The patch packages run in Legacy Connector's loader class loader: only the JDK, ASM, the loader API and each other. */
     @Test
-    void patchPackageUsesOnlyJdkAsmAndLoaderApi() throws IOException, URISyntaxException {
-        Path root = Path.of(PortPatcher.class.getProtectionDomain().getCodeSource().getLocation().toURI()).resolve(PATCH);
+    void patchPackagesUseOnlyJdkAsmAndLoaderApi() throws IOException, URISyntaxException {
+        Path base = Path.of(PortPatcher.class.getProtectionDomain().getCodeSource().getLocation().toURI());
         Set<String> bad = new TreeSet<>();
         int classes = 0;
-        try (Stream<Path> files = Files.list(root)) {
+        for (String pkg : LOADER_SIDE) try (Stream<Path> files = Files.list(base.resolve(pkg))) {
             for (Path f : files.filter(p -> p.toString().endsWith(".class")).toList()) {
                 classes++;
                 try (InputStream in = Files.newInputStream(f)) {
                     new ClassReader(in).accept(new ClassRemapper(new ClassWriter(0), new Remapper() {
                         @Override
                         public String map(String name) {
-                            if (!(name.startsWith("java/") || name.startsWith("org/objectweb/asm/") || name.startsWith(PATCH)
+                            if (!(name.startsWith("java/") || name.startsWith("org/objectweb/asm/") || LOADER_SIDE.stream().anyMatch(name::startsWith)
                                     || name.startsWith("org/kylepitcock/legacyconnector/loader/api/"))) {
                                 bad.add(f.getFileName() + " -> " + name);
                             }
@@ -53,7 +56,7 @@ class PortPatcherTest {
                 }
             }
         }
-        assertTrue(classes > 20, "found the patch classes");
+        assertTrue(classes > 30, "found the patch classes: " + classes);
         assertEquals(Set.of(), bad);
     }
 

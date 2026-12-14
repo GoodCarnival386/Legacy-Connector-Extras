@@ -184,6 +184,7 @@ public final class VersionTwins {
             LegacyRecipes.sameThing(ResourceLocation.fromNamespaceAndPath("legacyconnector_extras", tagPath), List.of(newerId, olderId));
             LegacyRecipes.resultAs(olderId, newerId);
             LABELS.put(BuiltInRegistries.ITEM.get(newerId), label);
+            TwinResults.pair(BuiltInRegistries.ITEM.get(olderId), BuiltInRegistries.ITEM.get(newerId));
             if (pairStates(olderId, older, newerId, newer)) states++;
         }
         LOG.info("{} ({}) and {} ({}) are one mod: {} of {} items paired, {} plain block(s) read as each other", older.legacyId(),
