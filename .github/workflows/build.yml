@@ -17,11 +17,15 @@ jobs:
           java-version: 21
       - uses: gradle/actions/setup-gradle@v4
       # The addon API jar is built from the main repository's master; nothing binary is committed here.
-      - name: Build the Legacy Connector API jar
+      # apiJar also builds the loader jar; widenShimClasses gives the main mod's classes the port fixes' hooks compile against
+      - name: Build the Legacy Connector API jar, loader jar and classes
         working-directory: legacyconnector
-        run: ./gradlew apiJar -q
+        run: ./gradlew apiJar widenShimClasses -q
       - name: Build and test Extras
-        run: ./gradlew build -PlegacyApiJar="$(ls legacyconnector/build/dist/legacyconnector-api-*.jar | grep -v sources | head -1) -PlegacyLoaderJar="$(ls legacyconnector/loader/build/libs/legacyconnector-loader-*.jar | grep -v sources | head -1)"
+        run: |
+          api="$(ls legacyconnector/build/dist/legacyconnector-api-*.jar | grep -v sources | head -1)"
+          loader="$(ls legacyconnector/loader/build/libs/legacyconnector-loader-*.jar | grep -v sources | head -1)"
+          ./gradlew build -PlegacyApiJar="$api" -PlegacyLoaderJar="$loader" -PlegacyRuntimeClasses="$PWD/legacyconnector/build/classes/java/widened"
       - uses: actions/upload-artifact@v4
         with:
           name: legacyconnector-extras

@@ -91,3 +91,11 @@ Port fixes and the Thaumcraft merge are bytecode edits during jar translation. A
 `org.kylepitcock.legacyconnector.loader.api.JarPatch { boolean applies(JarInfo); byte[] patchClass(String name, byte[] bytes); }` found with `ServiceLoader` from
 mod jars in the FML service layer (an add-on is a game-layer mod and starts too late). This is a bigger design and security decision; it is listed so the
 maintainer can say no. Everything that needs it stays in the main mod or upstream until then.
+
+**Built in maxgamer134's fork (local branch `loader-class-patches`, not in the main mod):** loader API 1.0,
+`org.kylepitcock.legacyconnector.loader.api.LegacyClassPatcher` (`configure(gameDirectory)`, `targets(minecraftVersion)`,
+`patch(ClassNode, minecraftVersion)`), found in jars directly in `mods/` and loaded in a class loader of their own under the loader's. Patches run on
+the remapped classes before the layer's own rewrites; a patch that throws is rolled back; classes of the patcher's jar count as present when
+linking; the patcher jar is part of each patched jar's cache key; switches `addons.classPatches` and `addons.classPatches.<id>`. Together with
+API 0.5's `LegacyEntities`, `LegacyEffects`, `LegacyWorlds.bottomY/topY/particle/shownPosition` and `LegacyItems.breakingTool/attackSpeed`, which the
+port fixes' hooks use instead of core internals.
