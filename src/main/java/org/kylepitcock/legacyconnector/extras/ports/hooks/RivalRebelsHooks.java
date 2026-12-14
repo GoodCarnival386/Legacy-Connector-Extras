@@ -3,9 +3,8 @@
  */
 package org.kylepitcock.legacyconnector.extras.ports.hooks;
 
-import legacyconnector.v1_7_10.cpw.mods.fml.common.registry.LanguageRegistry;
-import legacyconnector.v1_7_10.net.minecraft.block.Block;
-import legacyconnector.v1_7_10.net.minecraft.entity.Entity;
+import net.minecraft.world.entity.Entity;
+import org.kylepitcock.legacyconnector.extras.legacy.Mc;
 
 /** MOD-SPECIFIC: runtime side of the Rival Rebels fixes ({@code loader/.../compat/ports/RivalRebelsFixes}). */
 public final class RivalRebelsHooks {
@@ -28,16 +27,18 @@ public final class RivalRebelsHooks {
     public static double runX(Object plane, double dx, double dz) {
         boolean zero = dx * dx + dz * dz < 1.0E-12;
         ZERO.get()[0] = zero;
-        if (!zero || !(plane instanceof Entity e)) return dx;
-        return -Math.sin(Math.toRadians(Entity.mcc$get$rotationYaw(e)));
+        Entity e = zero ? Mc.entity(plane) : null; // the plane's rotationYaw is its modern entity's
+        if (e == null) return dx;
+        return -Math.sin(Math.toRadians(e.getYRot()));
     }
 
     /** B2 Spirit startBombRun: the z offset, or the plane's heading when {@link #runX} found the offset zero. */
     public static double runZ(Object plane, double dx, double dz) {
         boolean zero = ZERO.get()[0];
         ZERO.get()[0] = false;
-        if (!zero || !(plane instanceof Entity e)) return dz;
-        return -Math.cos(Math.toRadians(Entity.mcc$get$rotationYaw(e)));
+        Entity e = zero ? Mc.entity(plane) : null;
+        if (e == null) return dz;
+        return -Math.cos(Math.toRadians(e.getYRot()));
     }
 
     /** RivalRebelsTranslations.registerLanguage: English names for the six blocks it left out. */
@@ -49,8 +50,10 @@ public final class RivalRebelsHooks {
             } catch (IllegalAccessException | IllegalStateException e) {
                 continue;
             }
-            if (block instanceof Block b && b.getUnlocalizedName() != null) {
-                LanguageRegistry.instance().addStringLocalization(b.getUnlocalizedName() + ".name", "en_US", entry[1]);
+            Object name = Mc.V1_7_10.is(block, "net.minecraft.block.Block") ? Mc.call(block, "getUnlocalizedName") : null;
+            if (name != null) {
+                Object registry = Mc.V1_7_10.callStatic("cpw.mods.fml.common.registry.LanguageRegistry", "instance");
+                Mc.call(registry, "addStringLocalization", name + ".name", "en_US", entry[1]);
             }
         }
     }
