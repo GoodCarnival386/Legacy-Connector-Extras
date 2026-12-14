@@ -8,7 +8,10 @@ import java.lang.reflect.Proxy;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.world.entity.player.Player;
+import org.kylepitcock.legacyconnector.api.LegacyEntities;
+import org.kylepitcock.legacyconnector.api.LegacyItems;
 import org.kylepitcock.legacyconnector.api.LegacyVersion;
+import org.kylepitcock.legacyconnector.extras.legacy.Mc;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -96,22 +99,22 @@ public final class Tc4ArcaneInTc6 {
     private static Object older(Object grid, Object player, Class<?> arcaneRecipe, boolean pay) throws ReflectiveOperationException {
         Tc4 t = tc4(arcaneRecipe.getClassLoader());
         if (t == null) return null;
-        var crafting = (legacyconnector.v1_12_2.net.minecraft.inventory.InventoryCrafting) grid;
-        Player modernPlayer = (Player) ((legacyconnector.v1_12_2.net.minecraft.entity.Entity) player).mcc$modern();
-        if (modernPlayer == null) return null;
-        var legacyPlayer = (legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer)
-                org.kylepitcock.legacyconnector.api.LegacyEntities.toLegacy(modernPlayer, LegacyVersion.V1_7_10);
+        // grid: TC6's 1.12.2 InventoryCrafting; player: a 1.12.2 EntityPlayer
+        if (!(LegacyEntities.fromLegacy(player) instanceof Player modernPlayer)) return null;
+        Object legacyPlayer = LegacyEntities.toLegacy(modernPlayer, LegacyVersion.V1_7_10);
 
         // the grid as TC4 reads it: slots 0-8 row by row (the 3x3 part of TC6's table), a wand slot TC4 does not look at here
-        var inv = new legacyconnector.v1_7_10.net.minecraft.inventory.InventoryBasic("arcane", false, 11);
-        int width = Math.max(1, crafting.getWidth());
+        Object inv = Mc.V1_7_10.make("net.minecraft.inventory.InventoryBasic", "arcane", false, 11);
+        int width = Math.max(1, Mc.callInt(grid, "getWidth"));
+        int gridSize = Mc.callInt(grid, "getSizeInventory");
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 3; col++) {
                 int at = row * width + col;
-                if (col >= width || at >= crafting.getSizeInventory()) continue;
-                var stack = crafting.getStackInSlot(at);
-                if (stack == null || stack.isEmpty()) continue;
-                inv.setInventorySlotContents(row * 3 + col, legacyconnector.v1_7_10.net.minecraft.item.ItemStack.mcc$wrap(org.kylepitcock.legacyconnector.api.LegacyItems.fromLegacy(stack).copy()));
+                if (col >= width || at >= gridSize) continue;
+                Object stack = Mc.call(grid, "getStackInSlot", at);
+                if (stack == null || Mc.callBool(stack, "isEmpty")) continue;
+                Object copy = Mc.V1_7_10.stack(LegacyItems.fromLegacy(stack).copy());
+                if (copy != null) Mc.call(inv, "setInventorySlotContents", row * 3 + col, copy);
             }
         }
         Object result = t.findRecipe.invoke(null, inv, legacyPlayer);
@@ -119,11 +122,11 @@ public final class Tc4ArcaneInTc6 {
         Object aspects = t.findAspects.invoke(null, inv, legacyPlayer);
         if (aspects != null && (Integer) t.size.invoke(aspects) > 0 && !payFromWand(t, modernPlayer, legacyPlayer, aspects, pay)) return null;
 
-        var modernResult = legacyconnector.v1_7_10.net.minecraft.item.ItemStack.mcc$toModern((legacyconnector.v1_7_10.net.minecraft.item.ItemStack) result).copy();
+        var modernResult = LegacyItems.fromLegacy(result).copy();
         if (modernResult.isEmpty()) return null;
         modernResult = org.kylepitcock.legacyconnector.extras.twins.TwinResults.result(modernResult);
-        var newer = (legacyconnector.v1_12_2.net.minecraft.item.ItemStack) org.kylepitcock.legacyconnector.api.LegacyItems.toLegacy(modernResult, LegacyVersion.V1_12_2);
-        return standIn(arcaneRecipe, newer, crafting.getSizeInventory());
+        Object newer = Mc.V1_12_2.stack(modernResult);
+        return standIn(arcaneRecipe, newer, gridSize);
     }
 
     /** The first TC4 wand in the player's inventory that holds the vis; paid when {@code pay}. */
@@ -132,12 +135,13 @@ public final class Tc4ArcaneInTc6 {
         for (int slot = 0; slot < items.getContainerSize(); slot++) {
             var stack = items.getItem(slot);
             if (stack.isEmpty()) continue;
-            var legacy = legacyconnector.v1_7_10.net.minecraft.item.ItemStack.mcc$wrap(stack);
-            if (legacy == null || legacy.getItem() == null || !t.wand.isInstance(legacy.getItem())) continue;
-            if (!(Boolean) t.consume.invoke(legacy.getItem(), legacy, legacyPlayer, aspects, false)) continue;
+            Object legacy = Mc.V1_7_10.stack(stack);
+            Object item = Mc.item(legacy);
+            if (item == null || !t.wand.isInstance(item)) continue;
+            if (!(Boolean) t.consume.invoke(item, legacy, legacyPlayer, aspects, false)) continue;
             if (pay) {
-                t.consume.invoke(legacy.getItem(), legacy, legacyPlayer, aspects, true);
-                var after = legacyconnector.v1_7_10.net.minecraft.item.ItemStack.mcc$toModern(legacy);
+                t.consume.invoke(item, legacy, legacyPlayer, aspects, true);
+                var after = LegacyItems.fromLegacy(legacy);
                 if (after != stack) items.setItem(slot, after.copy()); // the wand's vis lives in its tag
             }
             return true;
@@ -146,15 +150,15 @@ public final class Tc4ArcaneInTc6 {
     }
 
     /** A TC6 {@code IArcaneRecipe} standing for the TC4 recipe: its result, no vis, no crystals, the marker research. */
-    private static Object standIn(Class<?> arcaneRecipe, legacyconnector.v1_12_2.net.minecraft.item.ItemStack result, int gridSize)
-            throws ReflectiveOperationException {
+    private static Object standIn(Class<?> arcaneRecipe, Object result, int gridSize) throws ReflectiveOperationException {
         Class<?> aspectList = arcaneRecipe.getMethod("getCrystals").getReturnType();
         Object noCrystals = aspectList.getConstructor().newInstance();
+        Object empty = Mc.V1_12_2.stat("net.minecraft.item.ItemStack", "EMPTY");
         return Proxy.newProxyInstance(arcaneRecipe.getClassLoader(), new Class<?>[] {arcaneRecipe}, (proxy, method, args) -> switch (method.getName()) {
             case "matches", "canFit", "isDynamic" -> true;
-            case "getCraftingResult", "getRecipeOutput" -> result.copy();
-            case "getRemainingItems" -> legacyconnector.v1_12_2.net.minecraft.util.NonNullList.withSize(gridSize, legacyconnector.v1_12_2.net.minecraft.item.ItemStack.EMPTY);
-            case "getIngredients" -> legacyconnector.v1_12_2.net.minecraft.util.NonNullList.create();
+            case "getCraftingResult", "getRecipeOutput" -> Mc.call(result, "copy");
+            case "getRemainingItems" -> Mc.V1_12_2.callStatic("net.minecraft.util.NonNullList", "withSize", gridSize, empty);
+            case "getIngredients" -> Mc.V1_12_2.callStatic("net.minecraft.util.NonNullList", "create");
             case "getGroup" -> "";
             case "getVis" -> 0;
             case "getCrystals" -> noCrystals;
@@ -190,10 +194,10 @@ public final class Tc4ArcaneInTc6 {
             for (String prefix : PREFIXES) {
                 try {
                     Class<?> manager = Class.forName(prefix + "thaumcraft.common.lib.crafting.ThaumcraftCraftingManager", false, loader);
-                    Method recipe = manager.getMethod("findMatchingArcaneRecipe", legacyconnector.v1_7_10.net.minecraft.inventory.IInventory.class,
-                            legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer.class);
-                    Method aspects = manager.getMethod("findMatchingArcaneRecipeAspects", legacyconnector.v1_7_10.net.minecraft.inventory.IInventory.class,
-                            legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer.class);
+                    Class<?> inventory = Mc.V1_7_10.cls("net.minecraft.inventory.IInventory");
+                    Class<?> entityPlayer = Mc.V1_7_10.cls("net.minecraft.entity.player.EntityPlayer");
+                    Method recipe = manager.getMethod("findMatchingArcaneRecipe", inventory, entityPlayer);
+                    Method aspects = manager.getMethod("findMatchingArcaneRecipeAspects", inventory, entityPlayer);
                     Class<?> wand = Class.forName(prefix + "thaumcraft.common.items.wands.ItemWandCasting", false, loader);
                     Method consume = null;
                     for (Method m : wand.getMethods()) {

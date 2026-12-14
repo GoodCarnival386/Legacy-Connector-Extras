@@ -9,6 +9,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.state.BlockState;
 import org.kylepitcock.legacyconnector.api.LegacyVersion;
+import org.kylepitcock.legacyconnector.extras.legacy.Mc;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -31,6 +32,8 @@ public final class Tc4FluxInTc6 {
     private static volatile Method pollute;
     private static volatile Method drain;
 
+    private static final String POS = "net.minecraft.util.math.BlockPos";
+
     private Tc4FluxInTc6() {}
 
     public static void register() {
@@ -45,10 +48,10 @@ public final class Tc4FluxInTc6 {
         if (aura == null || blocks6 == null || blocks4 == null || blocks4.getName().equals(blocks6.getName())) return;
         if (java.util.Arrays.stream(blocks4.getFields()).noneMatch(f -> f.getName().equals("blockFluxGas"))) return; // Thaumcraft 6's own ConfigBlocks: TC4 is absent
         try {
-            pollute = aura.getMethod("polluteAura", legacyconnector.v1_12_2.net.minecraft.world.World.class,
-                    legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos.class, float.class, boolean.class);
-            drain = aura.getMethod("drainFlux", legacyconnector.v1_12_2.net.minecraft.world.World.class,
-                    legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos.class, float.class, boolean.class);
+            Class<?> world12 = Mc.V1_12_2.cls("net.minecraft.world.World");
+            Class<?> pos12 = Mc.V1_12_2.cls(POS);
+            pollute = aura.getMethod("polluteAura", world12, pos12, float.class, boolean.class);
+            drain = aura.getMethod("drainFlux", world12, pos12, float.class, boolean.class);
             Object gas = blocks4.getField("blockFluxGas").get(null);
             Object goo = blocks4.getField("blockFluxGoo").get(null);
             Object goo6 = blocks6.getField("fluxGoo").get(null);
@@ -86,7 +89,7 @@ public final class Tc4FluxInTc6 {
         int amount = org.kylepitcock.legacyconnector.api.LegacyBlocks.legacyMeta(state, LegacyVersion.V1_7_10).orElse(0) + 1;
         try {
             m.invoke(null, org.kylepitcock.legacyconnector.api.LegacyWorlds.toLegacy(server, LegacyVersion.V1_12_2),
-                    new legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos(pos.getX(), pos.getY(), pos.getZ()), (float) amount, true);
+                    Mc.V1_12_2.make(POS, pos.getX(), pos.getY(), pos.getZ()), (float) amount, true);
             return null;
         } catch (ReflectiveOperationException | RuntimeException e) {
             return state;
@@ -96,19 +99,21 @@ public final class Tc4FluxInTc6 {
     /** TC4's scrubber, before it looks for flux blocks: one point of the chunk's aura flux cleaned like one block. */
     public static void scrub(Object scrubber) {
         Method m = drain;
-        if (m == null || !(scrubber instanceof legacyconnector.v1_7_10.net.minecraft.tileentity.TileEntity tile)) return;
+        if (m == null || !Mc.V1_7_10.is(scrubber, "net.minecraft.tileentity.TileEntity")) return;
+        Object tile = scrubber;
         try {
-            var world = tile.getWorldObj();
-            if (world == null || !(world.mcc$levelObject() instanceof ServerLevel level)) return;
+            // the level of a ticking tile entity on the server (not found on the client: nothing to do there)
+            ServerLevel level = Mc.V1_7_10.serverLevel(Mc.call(tile, "getWorldObj"));
+            if (level == null) return;
             var power = scrubber.getClass().getField("power");
             var charges = scrubber.getClass().getField("charges");
             if (power.getInt(scrubber) < 5) return;
             float drained = (Float) m.invoke(null, org.kylepitcock.legacyconnector.api.LegacyWorlds.toLegacy(level, LegacyVersion.V1_12_2),
-                    new legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos(tile.xCoord, tile.yCoord, tile.zCoord), 1.0F, false);
+                    Mc.V1_12_2.make(POS, Mc.getInt(tile, "xCoord"), Mc.getInt(tile, "yCoord"), Mc.getInt(tile, "zCoord")), 1.0F, false);
             if (drained <= 0) return;
             power.setInt(scrubber, power.getInt(scrubber) - 5);
             charges.setInt(scrubber, charges.getInt(scrubber) + 1);
-            tile.markDirty();
+            Mc.call(tile, "markDirty");
         } catch (ReflectiveOperationException | RuntimeException e) {
             // the scrubber keeps cleaning blocks only
         }
