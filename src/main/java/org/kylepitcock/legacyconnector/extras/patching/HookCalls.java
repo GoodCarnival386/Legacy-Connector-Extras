@@ -12,7 +12,8 @@ import org.objectweb.asm.tree.TypeInsnNode;
  * The calls a class patch puts into a legacy mod's code that lead to Extras' own game-time classes (the hooks). A patch writes them with the
  * types of the code it changes: the layer's legacy Minecraft classes and the mod's own. Extras' hooks name neither (they use only the public
  * addon API), so they take and return those objects as {@code Object}. {@link #erase} turns every such call into that form after a patch:
- * each legacy object type of the descriptor becomes {@code Object} (an array of them an array of {@code Object}), and a call whose return
+ * each object type of the descriptor other than the JDK's and Extras' own (legacy Minecraft classes, the mod's, libraries' such as netty's)
+ * becomes {@code Object} (an array of them an array of {@code Object}), and a call whose return
  * type was erased is followed by a {@code CHECKCAST} to the type the patched code expects. So each patch keeps describing the mod's code in
  * its own types and only the hook side is untyped. Primitive, JDK and Extras' own types stay as they are.
  *
@@ -43,7 +44,7 @@ public final class HookCalls {
         return changed;
     }
 
-    /** A method descriptor with every legacy object type erased to {@code Object}. */
+    /** A method descriptor with every object type but the JDK's and Extras' erased to {@code Object}. */
     public static String erase(String methodDesc) {
         Type[] args = Type.getArgumentTypes(methodDesc);
         for (int i = 0; i < args.length; i++) args[i] = erase(args[i]);

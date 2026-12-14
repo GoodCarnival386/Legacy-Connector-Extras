@@ -19,16 +19,16 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v4
-      # The addon API jar is built from that checkout; nothing binary is committed here.
-      # apiJar also builds the loader jar; widenShimClasses gives the main mod's classes the port fixes' hooks compile against
-      - name: Build the Legacy Connector API jar, loader jar and classes
+      # The addon API jar is built from that checkout; nothing binary is committed here. The features compile against the API jar
+      # only (its api.loader part included); EarlyWindow also uses the loader jar, which apiJar builds too.
+      - name: Build the Legacy Connector API jar
         working-directory: legacyconnector
-        run: ./gradlew apiJar widenShimClasses -q
+        run: ./gradlew apiJar -q
       - name: Build and test Extras
         run: |
           api="$(ls legacyconnector/build/dist/legacyconnector-api-*.jar | grep -v sources | head -1)"
           loader="$(ls legacyconnector/loader/build/libs/legacyconnector-loader-*.jar | grep -v sources | head -1)"
-          ./gradlew build -PlegacyApiJar="$api" -PlegacyLoaderJar="$loader" -PlegacyRuntimeClasses="$PWD/legacyconnector/build/classes/java/widened"
+          ./gradlew build -PlegacyApiJar="$api" -PlegacyLoaderJar="$loader"
       - uses: actions/upload-artifact@v4
         with:
           name: legacyconnector-extras

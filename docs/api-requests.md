@@ -92,10 +92,19 @@ Port fixes and the Thaumcraft merge are bytecode edits during jar translation. A
 mod jars in the FML service layer (an add-on is a game-layer mod and starts too late). This is a bigger design and security decision; it is listed so the
 maintainer can say no. Everything that needs it stays in the main mod or upstream until then.
 
-**Built in maxgamer134's fork (local branch `loader-class-patches`, not in the main mod):** loader API 1.0,
-`org.kylepitcock.legacyconnector.loader.api.LegacyClassPatcher` (`configure(gameDirectory)`, `targets(minecraftVersion)`,
+**In the main mod's pull request 556 (branch `loader-class-patches`):** loader API 1.0, the interface
+`org.kylepitcock.legacyconnector.api.loader.LegacyClassPatcher` in the API jar (`configure(gameDirectory)`, `targets(minecraftVersion)`,
 `patch(ClassNode, minecraftVersion)`), found in jars directly in `mods/` and loaded in a class loader of their own under the loader's. Patches run on
 the remapped classes before the layer's own rewrites; a patch that throws is rolled back; classes of the patcher's jar count as present when
 linking; the patcher jar is part of each patched jar's cache key; switches `addons.classPatches` and `addons.classPatches.<id>`. Together with
-API 0.5's `LegacyEntities`, `LegacyEffects`, `LegacyWorlds.bottomY/topY/particle/shownPosition` and `LegacyItems.breakingTool/attackSpeed`, which the
-port fixes' hooks use instead of core internals.
+API 0.5's `LegacyApi.minecraftClass` (the hosted legacy Minecraft/Forge classes, for `LegacyAccess`), `LegacyEntities`, `LegacyEffects`,
+`LegacyWorlds.bottomY/topY/particle/shownPosition` and `LegacyItems.breakingTool/attackSpeed`, which the port fixes' hooks and the Thaumcraft merge use
+instead of the shim's classes and core internals.
+
+## R7. Found while moving the port fixes onto the public API
+
+- **A legacy AI task from a modern goal**, for example `LegacyEntities.aiTask(Object legacyLiving, int mutexBits, Function<PathfinderMob, Goal> goal)`
+  returning a 1.7.10 `EntityAIBase` (what the layer's own tasks do). Natura's barley-only tempt fix needs it and is left out until then.
+- **A legacy world's modern level**, `LegacyWorlds.fromLegacy(Object legacyWorld)` (the inverse of `toLegacy`, also for client levels and for the full
+  level behind a world-generation region). The hooks find a server level by identity among the running levels instead; on the client and in
+  world-generation regions they get none.
