@@ -7,13 +7,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      # The Legacy Connector these features build against. Loader API 1.0 and Addon API 0.5 (class patches, entity views, the 1.7.10
-      # placement hook, translations, ...) are in maxgamer134/Legacy-Connector, branch loader-class-patches (its pull request 1), not yet
-      # in the main mod: point this back at KyleBeep/Legacy-Connector (default branch) once they are there.
+      # The Legacy Connector these features build against: the main mod. Loader API 1.0 and Addon API 0.5 (class patches, entity views,
+      # the 1.7.10 placement hook, translations, ...) are in its pull request 556 until it is merged; drop the ref line after that.
       - uses: actions/checkout@v4
         with:
-          repository: maxgamer134/Legacy-Connector
-          ref: loader-class-patches
+          repository: KyleBeep/Legacy-Connector
+          ref: refs/pull/556/head
           path: legacyconnector
       - uses: actions/setup-java@v4
         with:
