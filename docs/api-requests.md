@@ -101,10 +101,13 @@ API 0.5's `LegacyApi.minecraftClass` (the hosted legacy Minecraft/Forge classes,
 `LegacyWorlds.bottomY/topY/particle/shownPosition` and `LegacyItems.breakingTool/attackSpeed`, which the port fixes' hooks and the Thaumcraft merge use
 instead of the shim's classes and core internals.
 
-## R7. Found while moving the port fixes onto the public API
+## R7. Found while moving the port fixes onto the public API (done, API 0.5)
 
-- **A legacy AI task from a modern goal**, for example `LegacyEntities.aiTask(Object legacyLiving, int mutexBits, Function<PathfinderMob, Goal> goal)`
-  returning a 1.7.10 `EntityAIBase` (what the layer's own tasks do). Natura's barley-only tempt fix needs it and is left out until then.
-- **A legacy world's modern level**, `LegacyWorlds.fromLegacy(Object legacyWorld)` (the inverse of `toLegacy`, also for client levels and for the full
-  level behind a world-generation region). The hooks find a server level by identity among the running levels instead; on the client and in
-  world-generation regions they get none.
+- **A legacy AI task from a modern goal**: `LegacyEntities.aiTask(Object legacyLiving, int mutexBits, Function<PathfinderMob, Goal> goal)`, a 1.7.10-family or
+  1.12.2 `EntityAIBase` that runs the goal (what the layer's own tasks do). Natura's barley-only tempt fix uses it.
+- **A legacy world's modern level**: `LegacyWorlds.fromLegacy(Object legacyWorld)`, the inverse of `toLegacy`, for server and client levels and for the
+  full level behind a world-generation region. The hooks use it wherever they need a level; where the layer's own code used the live level only (block
+  updates, particles, entities), they also check that the world is the level's own view (`toLegacy` of that level), so nothing reaches the level from a
+  generation thread.
+
+Both are in the main mod's pull request 556 (API 0.5).

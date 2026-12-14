@@ -50,7 +50,7 @@ public final class AsjCoreHooks {
         void run(int tries) {
             while (tries > 0) {
                 int x = pick(centreX), z = pick(centreZ);
-                ServerLevel level = MC.serverLevel(world);
+                ServerLevel level = Mc.level(world) instanceof ServerLevel s ? s : null; // the full level, also behind a generation region
                 if (level != null && level.getChunkSource().getChunkNow(x >> 4, z >> 4) == null) {
                     int left = tries;
                     MinecraftServer server = level.getServer();

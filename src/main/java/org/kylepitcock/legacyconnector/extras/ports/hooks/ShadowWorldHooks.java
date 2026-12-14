@@ -20,10 +20,8 @@ import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.EnchantingTableBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.fml.loading.FMLEnvironment;
 import org.kylepitcock.legacyconnector.api.LegacyEffects;
 import org.kylepitcock.legacyconnector.api.LegacyVersion;
-import org.kylepitcock.legacyconnector.api.LegacyWorlds;
 import org.kylepitcock.legacyconnector.extras.legacy.Mc;
 
 /** MOD-SPECIFIC: runtime side of the Shadow World fixes ({@code loader/.../compat/ports/ShadowWorldFixes}). */
@@ -90,23 +88,9 @@ public final class ShadowWorldHooks {
         return -1.0F;
     }
 
-    /**
-     * The level a legacy world stands for: a server level, or on the client the client's level; null for anything else (a world-generation
-     * region, a mod's proxy world).
-     */
+    /** The level a legacy world stands for (server or client; the full level behind a world-generation region), or null. */
     private static Level level(Object world) {
-        if (world == null) return null;
-        Level level = MC.serverLevel(world);
-        if (level == null && FMLEnvironment.dist.isClient()) level = ClientSide.level(world);
-        return level;
-    }
-
-    /** Loaded on the client only (names the client's Minecraft class). */
-    private static final class ClientSide {
-        static Level level(Object world) {
-            Level client = net.minecraft.client.Minecraft.getInstance().level;
-            return client != null && LegacyWorlds.toLegacy(client, LegacyVersion.V1_7_10) == world ? client : null;
-        }
+        return Mc.level(world);
     }
 
     private static boolean transmits(LevelAccessor level, BlockPos table, BlockPos offset) {

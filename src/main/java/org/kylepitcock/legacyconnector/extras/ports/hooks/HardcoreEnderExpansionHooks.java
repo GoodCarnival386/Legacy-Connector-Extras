@@ -70,7 +70,7 @@ public final class HardcoreEnderExpansionHooks {
     public static Object eggSpotMaterial(Object pos, Object world) {
         int x = (Integer) Reflect.get(pos, "x"), y = (Integer) Reflect.get(pos, "y"), z = (Integer) Reflect.get(pos, "z");
         if (y < LegacyWorlds.bottomY(world) || y > (LegacyWorlds.topY(world) - 1)) return rock();
-        ServerLevel level = MC.serverLevel(world);
+        net.minecraft.world.level.Level level = MC.liveLevel(world);
         if (level != null && !level.getWorldBorder().isWithinBounds(new net.minecraft.core.BlockPos(x, y, z))) return rock();
         return Mc.call(Mc.call(world, "getBlock", x, y, z), "getMaterial");
     }

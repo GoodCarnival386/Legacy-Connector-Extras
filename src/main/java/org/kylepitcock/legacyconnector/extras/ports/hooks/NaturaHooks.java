@@ -7,7 +7,9 @@ import java.util.Collections;
 import java.util.Map;
 import java.util.Random;
 import java.util.WeakHashMap;
+import net.minecraft.world.entity.ai.goal.TemptGoal;
 import net.minecraft.world.phys.Vec3;
+import org.kylepitcock.legacyconnector.api.LegacyEntities;
 import org.kylepitcock.legacyconnector.api.LegacyWorlds;
 import org.kylepitcock.legacyconnector.extras.legacy.Mc;
 
@@ -74,6 +76,21 @@ public final class NaturaHooks {
         if (b == null || player == null) return true;
         if (getBlock(b.world, b.x, b.y, b.z) != b.block) return false;
         return Mc.callDouble(player, "getDistanceSq", b.x + 0.5D, b.y + 0.5D, b.z + 0.5D) <= 64.0D;
+    }
+
+    // ------------------------------------------------------------------ animals
+
+    /**
+     * Natura.spawnEvent: the tempt task of cows and sheep. 1.7.10 passed the whole {@code barleyFood} item (barley, flour, cotton,
+     * sulfur, string...); the animals are fed barley only (the interact handler takes meta 0), so only barley tempts them. An
+     * EntityAITempt for that one subtype: the legacy task runs a modern tempt goal ({@link LegacyEntities#aiTask}, mutex 3 as EntityAITempt).
+     */
+    public static Object barleyTempt(Object creature, double speed, Object item, boolean scaredByPlayerMovement) {
+        return LegacyEntities.aiTask(creature, 3, m -> new TemptGoal(m, speed, s -> {
+            if (item == null) return false;
+            Object stack = MC.stack(s);
+            return stack != null && Mc.item(stack) == item && Mc.damage(stack) == 0;
+        }, scaredByPlayerMovement));
     }
 
     // ------------------------------------------------------------------ saplings and trees

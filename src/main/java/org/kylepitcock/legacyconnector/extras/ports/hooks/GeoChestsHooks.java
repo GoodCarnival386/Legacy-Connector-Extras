@@ -77,11 +77,11 @@ public final class GeoChestsHooks {
     }
 
     /**
-     * The other half of a two-block block at x, y, z, or null: the modern state's half or bed part (of the server level the world stands for),
+     * The other half of a two-block block at x, y, z, or null: the modern state's half or bed part (of the live level the world stands for),
      * else the legacy door/plant/bed metadata.
      */
     private static int[] partnerOf(Object world, int x, int y, int z) {
-        ServerLevel level = MC.serverLevel(world);
+        net.minecraft.world.level.Level level = MC.liveLevel(world);
         if (level != null) {
             BlockState s = level.getBlockState(new BlockPos(x, y, z));
             if (s.hasProperty(BlockStateProperties.DOUBLE_BLOCK_HALF)) {

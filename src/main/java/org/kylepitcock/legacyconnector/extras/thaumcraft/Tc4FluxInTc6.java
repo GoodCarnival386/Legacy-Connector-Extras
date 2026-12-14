@@ -103,7 +103,7 @@ public final class Tc4FluxInTc6 {
         Object tile = scrubber;
         try {
             // the level of a ticking tile entity on the server (not found on the client: nothing to do there)
-            ServerLevel level = Mc.V1_7_10.serverLevel(Mc.call(tile, "getWorldObj"));
+            ServerLevel level = Mc.level(Mc.call(tile, "getWorldObj")) instanceof ServerLevel s ? s : null;
             if (level == null) return;
             var power = scrubber.getClass().getField("power");
             var charges = scrubber.getClass().getField("charges");

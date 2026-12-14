@@ -72,7 +72,7 @@ public final class QCraftHooks {
     /** QCraft.requestQueryGoToServer: remembers that the server asked this player about this computer. */
     public static void queryAsked(Object player, Object computer) {
         if (player == null || !Legacy.TILE.isInstance(computer)) return;
-        Object level = MC.serverLevel(Mc.call(computer, "getWorldObj"));
+        Object level = Mc.level(Mc.call(computer, "getWorldObj"));
         if (level == null) return;
         QUERIES.put(uuid(player), new Query(level, Mc.getInt(computer, "xCoord"), Mc.getInt(computer, "yCoord"), Mc.getInt(computer, "zCoord"),
                 System.currentTimeMillis()));

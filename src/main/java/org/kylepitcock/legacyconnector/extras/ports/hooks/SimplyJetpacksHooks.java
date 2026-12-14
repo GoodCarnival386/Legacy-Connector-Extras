@@ -3,9 +3,7 @@
  */
 package org.kylepitcock.legacyconnector.extras.ports.hooks;
 
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
-import org.kylepitcock.legacyconnector.api.LegacyWorlds;
 import org.kylepitcock.legacyconnector.extras.legacy.Mc;
 
 /**
@@ -68,8 +66,7 @@ public final class SimplyJetpacksHooks {
     /** The world's build top (for the mob jetpack cut-off, 1.7.10's {@code getActualHeight()}, 256 in the overworld). */
     public static int buildTop(Object world) {
         if (world == null) return 256;
-        if (Mc.isRemote(world)) return LegacyWorlds.topY(world); // a client level's top, as for a server level below
-        ServerLevel level = MC.serverLevel(world);
+        net.minecraft.world.level.Level level = MC.liveLevel(world);
         return level != null ? level.getMaxBuildHeight() : Mc.callInt(world, "getActualHeight");
     }
 }

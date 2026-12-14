@@ -2,13 +2,11 @@ package org.kylepitcock.legacyconnector.extras.legacy;
 
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
-import net.neoforged.neoforge.server.ServerLifecycleHooks;
 import org.kylepitcock.legacyconnector.api.LegacyAccess;
 import org.kylepitcock.legacyconnector.api.LegacyApi;
 import org.kylepitcock.legacyconnector.api.LegacyEntities;
@@ -188,15 +186,26 @@ public final class Mc {
     }
 
     /**
-     * The server level a legacy world stands for, or null: on the client, and for a world that is no running level's own (a world-generation
-     * region's, a mod's proxy world). Found by identity, as {@link LegacyWorlds#toLegacy} gives one world object per level.
+     * The modern level behind a legacy world ({@link LegacyWorlds#fromLegacy}), or null: server and client levels, and while the world is a
+     * world-generation region's view the dimension's full level (as a level object only: the blocks of chunks still generating are read
+     * through the legacy world).
      */
+    public static Level level(Object legacyWorld) {
+        return legacyWorld == null ? null : LegacyWorlds.fromLegacy(legacyWorld);
+    }
+
+    /**
+     * The level a legacy world is the live view of, or null: not for a world-generation region's view, whose level must not be asked for
+     * block updates, sounds, particles or entities from a generation thread. A level's own view is the one {@link LegacyWorlds#toLegacy} gives.
+     */
+    public Level liveLevel(Object legacyWorld) {
+        Level level = level(legacyWorld);
+        return level != null && world(level) == legacyWorld ? level : null;
+    }
+
+    /** {@link #liveLevel} when it is a server level, else null (the client, a world-generation region). */
     public ServerLevel serverLevel(Object legacyWorld) {
-        if (legacyWorld == null) return null;
-        MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
-        if (server == null) return null;
-        for (ServerLevel level : server.getAllLevels()) if (LegacyWorlds.toLegacy(level, version) == legacyWorld) return level;
-        return null;
+        return liveLevel(legacyWorld) instanceof ServerLevel s ? s : null;
     }
 
     /** True if the legacy player is in creative mode ({@code capabilities.isCreativeMode}). */
