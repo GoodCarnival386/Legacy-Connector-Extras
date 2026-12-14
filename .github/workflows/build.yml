@@ -7,16 +7,20 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # The Legacy Connector these features build against. Loader API 1.0 and Addon API 0.5 (class patches, entity views, the 1.7.10
+      # placement hook, translations, ...) are in maxgamer134/Legacy-Connector, branch loader-class-patches (its pull request 1), not yet
+      # in the main mod: point this back at KyleBeep/Legacy-Connector (default branch) once they are there.
       - uses: actions/checkout@v4
         with:
-          repository: KyleBeep/Legacy-Connector
+          repository: maxgamer134/Legacy-Connector
+          ref: loader-class-patches
           path: legacyconnector
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v4
-      # The addon API jar is built from the main repository's master; nothing binary is committed here.
+      # The addon API jar is built from that checkout; nothing binary is committed here.
       # apiJar also builds the loader jar; widenShimClasses gives the main mod's classes the port fixes' hooks compile against
       - name: Build the Legacy Connector API jar, loader jar and classes
         working-directory: legacyconnector
