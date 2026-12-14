@@ -21,7 +21,10 @@ import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.server.ServerLifecycleHooks;
+import org.kylepitcock.legacyconnector.api.LegacyEntities;
+import org.kylepitcock.legacyconnector.api.LegacyItems;
 import org.kylepitcock.legacyconnector.api.LegacyVersion;
+import org.kylepitcock.legacyconnector.extras.legacy.Mc;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -43,6 +46,9 @@ import org.slf4j.LoggerFactory;
  */
 public final class Tc4Tc6Research {
     private static final Logger LOG = LoggerFactory.getLogger("LegacyConnector/ThaumcraftResearch");
+    /** Legacy class names (the same in 1.7.10 and 1.12.2). */
+    private static final String STACK = "net.minecraft.item.ItemStack";
+    private static final String LOCATION = "net.minecraft.util.ResourceLocation";
     private static final String[] OLD = {"legacyconnector_relocated.sbs_1_7_10.", ""};
     private static final String[] NEW = {"", "legacyconnector_relocated.sbs_1_12_2."};
     /** TC4 category -> TC6 category of the same field (both directions). */
@@ -187,8 +193,8 @@ public final class Tc4Tc6Research {
         Tc6 b = tc6;
         if (!done || a == null || b == null || COPYING.get() || key == null) return done;
         try {
-            if (!(player instanceof legacyconnector.v1_12_2.net.minecraft.entity.Entity entity)) return done;
-            if (!(entity.mcc$modern() instanceof ServerPlayer p) || !b.complete(p, key)) return done;
+            // player: a 1.12.2 EntityPlayer
+            if (!(LegacyEntities.fromLegacy(player) instanceof ServerPlayer p) || !b.complete(p, key)) return done;
             COPYING.set(true);
             try {
                 a.learn(p, key);
@@ -349,7 +355,7 @@ public final class Tc4Tc6Research {
         }
 
         Object location(String id) {
-            return id == null ? null : new legacyconnector.v1_7_10.net.minecraft.util.ResourceLocation(id);
+            return id == null ? null : Mc.V1_7_10.make(LOCATION, id);
         }
 
         /** A TC6 category TC4 lacks: registered with TC6's icon and background. */
@@ -362,7 +368,7 @@ public final class Tc4Tc6Research {
                 if (i != null) icon = i.toString();
                 if (bg != null) background = bg.toString();
             }
-            Class<?> rl = legacyconnector.v1_7_10.net.minecraft.util.ResourceLocation.class;
+            Class<?> rl = Mc.V1_7_10.cls(LOCATION);
             categories.getMethod("registerCategory", String.class, rl, rl).invoke(null, key, location(icon), location(background));
             translate("tc.research_category." + key, text("tc.research_category." + key, b.entry) != null
                     ? text("tc.research_category." + key, b.entry) : b.categoryName(key));
@@ -390,12 +396,12 @@ public final class Tc4Tc6Research {
             int col = b.column(entry) + dx, row = b.row(entry);
             Object icon = b.icon4(entry);
             Object made;
-            if (icon instanceof legacyconnector.v1_7_10.net.minecraft.item.ItemStack stack) {
+            if (Mc.V1_7_10.is(icon, STACK)) {
                 made = item.getConstructor(String.class, String.class, aspectList, int.class, int.class, int.class,
-                        legacyconnector.v1_7_10.net.minecraft.item.ItemStack.class).newInstance(key, category, tags, col, row, complexity, stack);
+                        Mc.V1_7_10.cls(STACK)).newInstance(key, category, tags, col, row, complexity, icon);
             } else {
                 made = item.getConstructor(String.class, String.class, aspectList, int.class, int.class, int.class,
-                        legacyconnector.v1_7_10.net.minecraft.util.ResourceLocation.class).newInstance(key, category, tags, col, row, complexity,
+                        Mc.V1_7_10.cls(LOCATION)).newInstance(key, category, tags, col, row, complexity,
                         location(icon instanceof String s ? s : "thaumcraft:textures/misc/r_aspects.png"));
             }
             List<String> parents = new ArrayList<>(), hidden = new ArrayList<>();
@@ -623,9 +629,9 @@ public final class Tc4Tc6Research {
             Object[] icons = (Object[]) entry.getMethod("getIcons").invoke(e);
             if (icons == null || icons.length == 0) return null;
             Object i = icons[0];
-            if (i instanceof legacyconnector.v1_12_2.net.minecraft.item.ItemStack stack) {
-                var modern = org.kylepitcock.legacyconnector.api.LegacyItems.fromLegacy(stack);
-                return modern == null || modern.isEmpty() ? null : org.kylepitcock.legacyconnector.api.LegacyItems.toLegacy(modern, LegacyVersion.V1_7_10);
+            if (Mc.V1_12_2.is(i, STACK)) {
+                var modern = LegacyItems.fromLegacy(i);
+                return modern == null || modern.isEmpty() ? null : LegacyItems.toLegacy(modern, LegacyVersion.V1_7_10);
             }
             return i == null ? null : i.toString();
         }
@@ -691,10 +697,9 @@ public final class Tc4Tc6Research {
                     if (six != null) add.invoke(formula, six, 1);
                 }
             }
-            Class<?> rl = legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation.class;
+            Class<?> rl = Mc.V1_12_2.cls(LOCATION);
             Object made = categories.getMethod("registerCategory", String.class, String.class, aspectList, rl, rl).invoke(null, key, "FIRSTSTEPS",
-                    formula, new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation(icon),
-                    new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation(background));
+                    formula, Mc.V1_12_2.make(LOCATION, icon), Mc.V1_12_2.make(LOCATION, background));
             String name = a.categoryName(key);
             translate("tc.research_category." + key, name != null ? name : key);
             return made;
@@ -719,11 +724,11 @@ public final class Tc4Tc6Research {
             entry.getMethod("setDisplayRow", int.class).invoke(e, a.item.getField("displayRow").getInt(item));
             Object icon = a.item.getField("icon_item").get(item);
             Object icon6;
-            if (icon instanceof legacyconnector.v1_7_10.net.minecraft.item.ItemStack stack && stack.getItem() != null) {
-                icon6 = org.kylepitcock.legacyconnector.api.LegacyItems.toLegacy(legacyconnector.v1_7_10.net.minecraft.item.ItemStack.mcc$toModern(stack), LegacyVersion.V1_12_2);
+            if (Mc.V1_7_10.is(icon, STACK) && Mc.item(icon) != null) {
+                icon6 = LegacyItems.toLegacy(LegacyItems.fromLegacy(icon), LegacyVersion.V1_12_2);
             } else {
                 Object res = a.item.getField("icon_resource").get(item);
-                icon6 = new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation(res != null ? res.toString() : "thaumcraft:textures/misc/r_aspects.png");
+                icon6 = Mc.V1_12_2.make(LOCATION, res != null ? res.toString() : "thaumcraft:textures/misc/r_aspects.png");
             }
             entry.getMethod("setIcons", Object[].class).invoke(e, (Object) new Object[] {icon6});
             List<Object> metas = new ArrayList<>();

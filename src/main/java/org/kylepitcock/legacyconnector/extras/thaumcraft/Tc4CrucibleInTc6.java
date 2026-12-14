@@ -7,7 +7,10 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import org.kylepitcock.legacyconnector.api.LegacyEntities;
+import org.kylepitcock.legacyconnector.api.LegacyItems;
 import org.kylepitcock.legacyconnector.api.LegacyVersion;
+import org.kylepitcock.legacyconnector.extras.legacy.Mc;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -32,7 +35,28 @@ public final class Tc4CrucibleInTc6 {
     private static volatile boolean tc4Missing;
     private static boolean warned;
 
+    private static final String STACK = "net.minecraft.item.ItemStack";
+
     private Tc4CrucibleInTc6() {}
+
+    /** True for a non-empty 1.12.2 stack. */
+    private static boolean stack12(Object o) {
+        return Mc.V1_12_2.is(o, STACK) && !Mc.callBool(o, "isEmpty");
+    }
+
+    /** A copy of a 1.12.2 stack with a count of 1. */
+    private static Object one12(Object stack) {
+        Object copy = Mc.call(stack, "copy");
+        Mc.call(copy, "setCount", 1);
+        return copy;
+    }
+
+    /** A 1.7.10 stack TC4 produced as the newer version's item in a 1.12.2 stack, or null when it has no item (an NBT result). */
+    private static Object result12(Object out4) {
+        if (!Mc.V1_7_10.is(out4, STACK) || Mc.item(out4) == null) return null;
+        var result = org.kylepitcock.legacyconnector.extras.twins.TwinResults.result(LegacyItems.fromLegacy(out4).copy());
+        return LegacyItems.toLegacy(result, LegacyVersion.V1_12_2);
+    }
 
     /** TC6's crucible: the recipe for this item thrown into these aspects. */
     public static Object find(Object player, Object aspects, Object item, Class<?> manager) {
@@ -85,38 +109,37 @@ public final class Tc4CrucibleInTc6 {
     private static Object olderInfusion(java.util.List<?> components, Object central, Object player, Class<?> recipeType, Class<?> manager6)
             throws ReflectiveOperationException {
         Object[] t = tc4();
-        if (t == null || !(central instanceof legacyconnector.v1_12_2.net.minecraft.item.ItemStack middle) || middle.isEmpty()) return null;
+        if (t == null || !stack12(central)) return null;
+        Object middle = central;
+        Class<?> stack4 = Mc.V1_7_10.cls(STACK);
         Method find = tc4Infusion;
         if (find == null) {
             Class<?> manager4 = ((Method) t[0]).getDeclaringClass();
-            find = manager4.getMethod("findMatchingInfusionRecipe", java.util.ArrayList.class, legacyconnector.v1_7_10.net.minecraft.item.ItemStack.class,
-                    legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer.class);
+            find = manager4.getMethod("findMatchingInfusionRecipe", java.util.ArrayList.class, stack4,
+                    Mc.V1_7_10.cls("net.minecraft.entity.player.EntityPlayer"));
             tc4Infusion = find;
         }
-        var modernPlayer = (net.minecraft.world.entity.player.Player) ((legacyconnector.v1_12_2.net.minecraft.entity.Entity) player).mcc$modern();
-        if (modernPlayer == null) return null;
-        Object player4 = org.kylepitcock.legacyconnector.api.LegacyEntities.toLegacy(modernPlayer, LegacyVersion.V1_7_10);
+        // player: a 1.12.2 EntityPlayer
+        if (!(LegacyEntities.fromLegacy(player) instanceof net.minecraft.world.entity.player.Player modernPlayer)) return null;
+        Object player4 = LegacyEntities.toLegacy(modernPlayer, LegacyVersion.V1_7_10);
         java.util.ArrayList<Object> comps4 = new java.util.ArrayList<>();
         java.util.List<Object> comps6 = new java.util.ArrayList<>();
         for (Object c : components) {
-            if (!(c instanceof legacyconnector.v1_12_2.net.minecraft.item.ItemStack s) || s.isEmpty()) continue;
-            comps4.add(org.kylepitcock.legacyconnector.api.LegacyItems.toLegacy(org.kylepitcock.legacyconnector.api.LegacyItems.fromLegacy(s).copy(), LegacyVersion.V1_7_10));
-            comps6.add(s.copy());
+            if (!stack12(c)) continue;
+            comps4.add(LegacyItems.toLegacy(LegacyItems.fromLegacy(c).copy(), LegacyVersion.V1_7_10));
+            comps6.add(Mc.call(c, "copy"));
         }
-        Object central4 = org.kylepitcock.legacyconnector.api.LegacyItems.toLegacy(org.kylepitcock.legacyconnector.api.LegacyItems.fromLegacy(middle).copy(), LegacyVersion.V1_7_10);
+        Object central4 = LegacyItems.toLegacy(LegacyItems.fromLegacy(middle).copy(), LegacyVersion.V1_7_10);
         Object recipe4 = find.invoke(null, comps4, central4, player4);
         if (recipe4 == null) return null;
-        Class<?> stack4 = legacyconnector.v1_7_10.net.minecraft.item.ItemStack.class;
         Object out4 = recipe4.getClass().getMethod("getRecipeOutput", stack4).invoke(recipe4, central4);
-        if (!(out4 instanceof legacyconnector.v1_7_10.net.minecraft.item.ItemStack o) || o.getItem() == null) return null; // NBT results stay TC4's
-        var result = org.kylepitcock.legacyconnector.extras.twins.TwinResults.result(legacyconnector.v1_7_10.net.minecraft.item.ItemStack.mcc$toModern(o).copy());
-        Object result12 = org.kylepitcock.legacyconnector.api.LegacyItems.toLegacy(result, LegacyVersion.V1_12_2);
+        Object result12 = result12(out4);
+        if (result12 == null) return null; // NBT results stay TC4's
         Object list6 = aspects6((Object) recipe4.getClass().getMethod("getAspects", stack4).invoke(recipe4, central4), manager6);
         if (list6 == null) return null;
         int instability = (Integer) recipe4.getClass().getMethod("getInstability", stack4).invoke(recipe4, central4);
-        Object centralCopy = middle.copy();
-        ((legacyconnector.v1_12_2.net.minecraft.item.ItemStack) centralCopy).setCount(1);
-        for (Object c : comps6) ((legacyconnector.v1_12_2.net.minecraft.item.ItemStack) c).setCount(1);
+        Object centralCopy = one12(middle);
+        for (Object c : comps6) Mc.call(c, "setCount", 1);
         return recipeType.getConstructor(String.class, Object.class, int.class, list6.getClass(), Object.class, Object[].class)
                 .newInstance(Tc4ArcaneInTc6.MARKER, result12, instability, list6, centralCopy, comps6.toArray());
     }
@@ -154,7 +177,7 @@ public final class Tc4CrucibleInTc6 {
             try {
                 Class<?> manager = Class.forName(p + "thaumcraft.common.lib.crafting.ThaumcraftCraftingManager", true, loader);
                 Method find = manager.getMethod("findMatchingCrucibleRecipe", String.class,
-                        Class.forName(p + "thaumcraft.api.aspects.AspectList", true, loader), legacyconnector.v1_7_10.net.minecraft.item.ItemStack.class);
+                        Class.forName(p + "thaumcraft.api.aspects.AspectList", true, loader), Mc.V1_7_10.cls(STACK));
                 Class<?> aspect = Class.forName(p + "thaumcraft.api.aspects.Aspect", true, loader);
                 Class<?> list = Class.forName(p + "thaumcraft.api.aspects.AspectList", true, loader);
                 Field recipeAspects = Class.forName(p + "thaumcraft.api.crafting.CrucibleRecipe", true, loader).getField("aspects");
@@ -170,7 +193,8 @@ public final class Tc4CrucibleInTc6 {
 
     private static Object older(Object player, Object aspects6, Object item, Class<?> recipeType, Class<?> manager6) throws ReflectiveOperationException {
         Object[] t = tc4();
-        if (t == null || !(item instanceof legacyconnector.v1_12_2.net.minecraft.item.ItemStack stack) || stack.isEmpty()) return null;
+        if (t == null || !stack12(item)) return null;
+        Object stack = item;
         String name = (String) player.getClass().getMethod("getName").invoke(player);
         // TC6's aspects as TC4's, by name
         Object list4 = ((Class<?>) t[2]).getConstructor().newInstance();
@@ -182,21 +206,19 @@ public final class Tc4CrucibleInTc6 {
             int amount = (Integer) aspects6.getClass().getMethod("getAmount", a.getClass()).invoke(aspects6, a);
             if (a4 != null && amount > 0) add4.invoke(list4, a4, amount);
         }
-        var modern = org.kylepitcock.legacyconnector.api.LegacyItems.fromLegacy(stack).copyWithCount(1);
-        Object legacyItem = org.kylepitcock.legacyconnector.api.LegacyItems.toLegacy(modern, LegacyVersion.V1_7_10);
+        var modern = LegacyItems.fromLegacy(stack).copyWithCount(1);
+        Object legacyItem = LegacyItems.toLegacy(modern, LegacyVersion.V1_7_10);
         Object recipe4 = ((Method) t[0]).invoke(null, name, list4, legacyItem);
         if (recipe4 == null) return null;
         // the result, as the newer version's item
         Object out4 = recipe4.getClass().getMethod("getRecipeOutput").invoke(recipe4);
-        if (!(out4 instanceof legacyconnector.v1_7_10.net.minecraft.item.ItemStack o) || o.getItem() == null) return null;
-        var result = org.kylepitcock.legacyconnector.extras.twins.TwinResults.result(legacyconnector.v1_7_10.net.minecraft.item.ItemStack.mcc$toModern(o).copy());
-        Object result12 = org.kylepitcock.legacyconnector.api.LegacyItems.toLegacy(result, LegacyVersion.V1_12_2);
+        Object result12 = result12(out4);
+        if (result12 == null) return null;
         // TC4's recipe aspects as TC6's, by name (null: TC6 cannot hold one of them)
         Object list6 = aspects6(((Field) t[3]).get(recipe4), manager6);
         if (list6 == null) return null;
-        Object catalyst = stack.copy();
-        ((legacyconnector.v1_12_2.net.minecraft.item.ItemStack) catalyst).setCount(1);
-        return recipeType.getConstructor(String.class, legacyconnector.v1_12_2.net.minecraft.item.ItemStack.class, Object.class, list6.getClass())
+        Object catalyst = one12(stack);
+        return recipeType.getConstructor(String.class, Mc.V1_12_2.cls(STACK), Object.class, list6.getClass())
                 .newInstance(Tc4ArcaneInTc6.MARKER, result12, catalyst, list6);
     }
 }

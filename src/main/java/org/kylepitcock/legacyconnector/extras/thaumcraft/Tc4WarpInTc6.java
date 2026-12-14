@@ -4,6 +4,7 @@
 package org.kylepitcock.legacyconnector.extras.thaumcraft;
 
 import org.kylepitcock.legacyconnector.api.LegacyVersion;
+import org.kylepitcock.legacyconnector.extras.legacy.Mc;
 import java.lang.reflect.Method;
 import java.util.Map;
 import net.minecraft.server.level.ServerPlayer;
@@ -207,7 +208,9 @@ public final class Tc4WarpInTc6 {
                     Class<?> types = Class.forName(prefix + "thaumcraft.api.capabilities.IPlayerWarp$EnumWarpType", false, loader);
                     Method sync = null;
                     for (Method m : warp.getMethods()) if (m.getName().equals("sync") && m.getParameterCount() == 1) sync = m;
-                    tc6 = new Tc6(caps.getMethod("getWarp", legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer.class),
+                    Class<?> player12 = Mc.V1_12_2.find("net.minecraft.entity.player.EntityPlayer");
+                    if (player12 == null) throw new ClassNotFoundException("net.minecraft.entity.player.EntityPlayer (1.12.2)");
+                    tc6 = new Tc6(caps.getMethod("getWarp", player12),
                             warp.getMethod("get", types), warp.getMethod("set", types, int.class), warp.getMethod("add", types, int.class),
                             warp.getMethod("getCounter"), warp.getMethod("setCounter", int.class), sync, types);
                     LOG.info("Thaumcraft 4's warp is Thaumcraft 6's warp (one pool)");
