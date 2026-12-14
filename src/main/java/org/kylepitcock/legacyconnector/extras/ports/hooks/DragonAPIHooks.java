@@ -7,23 +7,21 @@ import java.util.ArrayList;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Random;
-import legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer;
-import legacyconnector.v1_7_10.net.minecraft.item.ItemStack;
-import legacyconnector.v1_7_10.net.minecraft.world.World;
-import legacyconnector.v1_7_10.net.minecraft.world.gen.feature.WorldGenerator;
-import legacyconnector.v1_7_10.net.minecraftforge.event.entity.player.PlayerEvent;
+import org.kylepitcock.legacyconnector.extras.legacy.Mc;
 
 /** MOD-SPECIFIC: runtime side of the DragonAPI fixes ({@code loader/.../compat/ports/DragonAPIFixes}). */
 public final class DragonAPIHooks {
     private static final String PREFIX = "Collected ";
     private static final ThreadLocal<List<String>> COLLECTED = ThreadLocal.withInitial(ArrayList::new);
 
+    private static final Mc MC = Mc.V1_7_10;
+
     private DragonAPIHooks() {}
 
     /** GRASSMEAL: the biome foliage grows (and takes the bone meal) only where vanilla's grass growth cannot run, as it needs air above. */
-    public static boolean grassMeal(Object generator, World world, Random rand, int x, int y, int z) {
-        if (world.isAirBlock(x, y + 1, z)) return false; // vanilla grows the grass and takes the one bone meal
-        return ((WorldGenerator) generator).generate(world, rand, x, y, z);
+    public static boolean grassMeal(Object generator, Object world, Random rand, int x, int y, int z) {
+        if (Mc.callBool(world, "isAirBlock", x, y + 1, z)) return false; // vanilla grows the grass and takes the one bone meal
+        return Mc.callBool(generator, "generate", world, rand, x, y, z);
     }
 
     /** CTRLCOLLECT: one collected stack, reported with the others when the collect is done (it was a floating text per stack). */
@@ -41,8 +39,9 @@ public final class DragonAPIHooks {
             text.append(text.length() == 0 || !line.startsWith(PREFIX) ? line : line.substring(PREFIX.length()));
         }
         lines.clear();
-        EntityPlayer player = event instanceof PlayerEvent e ? e.entityPlayer : null;
-        if (player != null) player.mcc$player().displayClientMessage(net.minecraft.network.chat.Component.literal(text.toString()), true);
+        Object player = MC.is(event, "net.minecraftforge.event.entity.player.PlayerEvent") ? Mc.get(event, "entityPlayer") : null;
+        net.minecraft.world.entity.player.Player modern = Mc.player(player);
+        if (modern != null) modern.displayClientMessage(net.minecraft.network.chat.Component.literal(text.toString()), true);
     }
 
     /** AbstractSearch.FoundPath.getPath: a copy of the path, or null when there is none. */
@@ -55,11 +54,11 @@ public final class DragonAPIHooks {
      * cannot take damage (maximum 0, or the "Unbreakable" tag; ThaumicTinkerer's disabled Kami armour has damage 1 at maximum 0) was
      * thrown away whenever a machine hit its wearer; it now counts as undamaged, so only a stack that really broke is removed.
      */
-    public static int armorDamage(ItemStack armor) {
+    public static int armorDamage(Object armor) {
         if (armor == null) return 0;
-        legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagCompound tag = armor.getTagCompound();
-        boolean breakable = armor.getMaxDamage() > 0 && (tag == null || !tag.getBoolean("Unbreakable"));
-        return breakable ? armor.getItemDamage() : 0;
+        Object tag = Mc.call(armor, "getTagCompound");
+        boolean breakable = Mc.callInt(armor, "getMaxDamage") > 0 && (tag == null || !Mc.callBool(tag, "getBoolean", "Unbreakable"));
+        return breakable ? Mc.damage(armor) : 0;
     }
 
     /** What each retrogen cache file last held (chunk count), so an unchanged cache is not rewritten. */
@@ -70,11 +69,12 @@ public final class DragonAPIHooks {
      * every world save, which froze large servers for seconds at each autosave. The file is now written only when chunks were added since
      * the last write (the set only grows), in one buffered write to a temporary file that then replaces the old one.
      */
-    public static void retrogenSave(Object controller, World world, Object entry) {
-        if (controller == null || world == null || entry == null || world.isRemote) return;
-        Object cache = Reflect.invoke(controller, "getOrCreateCache", new Class<?>[] {World.class}, world);
+    public static void retrogenSave(Object controller, Object world, Object entry) {
+        if (controller == null || world == null || entry == null || Mc.isRemote(world)) return;
+        Class<?> worldClass = MC.cls("net.minecraft.world.World");
+        Object cache = Reflect.invoke(controller, "getOrCreateCache", new Class<?>[] {worldClass}, world);
         if (cache == null) return;
-        java.io.File file = (java.io.File) Reflect.invoke(controller, "getFile", new Class<?>[] {World.class, entry.getClass()}, world, entry);
+        java.io.File file = (java.io.File) Reflect.invoke(controller, "getFile", new Class<?>[] {worldClass, entry.getClass()}, world, entry);
         if (file == null) return;
         Object id = Reflect.get(entry, "id");
         Object chunks = Reflect.invoke(Reflect.get(cache, "generatedChunks"), "get", new Class<?>[] {Object.class}, id);
@@ -88,7 +88,7 @@ public final class DragonAPIHooks {
         }
         List<String> lines = new ArrayList<>(list.size());
         for (Object o : list) {
-            if (o instanceof legacyconnector.v1_7_10.net.minecraft.world.ChunkCoordIntPair p) lines.add(p.chunkXPos + ":" + p.chunkZPos);
+            if (MC.is(o, "net.minecraft.world.ChunkCoordIntPair")) lines.add(Mc.getInt(o, "chunkXPos") + ":" + Mc.getInt(o, "chunkZPos"));
         }
         try {
             java.nio.file.Path target = file.toPath();

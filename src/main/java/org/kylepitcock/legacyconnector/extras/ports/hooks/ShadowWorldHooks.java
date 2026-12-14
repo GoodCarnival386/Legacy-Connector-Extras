@@ -5,28 +5,6 @@ package org.kylepitcock.legacyconnector.extras.ports.hooks;
 
 import java.lang.reflect.Field;
 import java.util.List;
-import legacyconnector.v1_7_10.cpw.mods.fml.common.eventhandler.Event;
-import legacyconnector.v1_7_10.net.minecraft.block.Block;
-import legacyconnector.v1_7_10.net.minecraft.entity.Entity;
-import legacyconnector.v1_7_10.net.minecraft.entity.EntityLivingBase;
-import legacyconnector.v1_7_10.net.minecraft.entity.item.EntityItem;
-import legacyconnector.v1_7_10.net.minecraft.entity.monster.EntityEnderman;
-import legacyconnector.v1_7_10.net.minecraft.entity.passive.EntityTameable;
-import legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer;
-import legacyconnector.v1_7_10.net.minecraft.entity.player.InventoryPlayer;
-import legacyconnector.v1_7_10.net.minecraft.entity.player.PlayerCapabilities;
-import legacyconnector.v1_7_10.net.minecraft.init.Blocks;
-import legacyconnector.v1_7_10.net.minecraft.inventory.IInventory;
-import legacyconnector.v1_7_10.net.minecraft.item.Item;
-import legacyconnector.v1_7_10.net.minecraft.item.ItemStack;
-import legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagCompound;
-import legacyconnector.v1_7_10.net.minecraft.potion.Potion;
-import legacyconnector.v1_7_10.net.minecraft.util.AxisAlignedBB;
-import legacyconnector.v1_7_10.net.minecraft.util.DamageSource;
-import legacyconnector.v1_7_10.net.minecraft.util.EntityDamageSourceIndirect;
-import legacyconnector.v1_7_10.net.minecraft.util.IChatComponent;
-import legacyconnector.v1_7_10.net.minecraft.world.World;
-import legacyconnector.v1_7_10.net.minecraftforge.oredict.OreDictionary;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.particles.ColorParticleOption;
@@ -34,10 +12,19 @@ import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.effect.MobEffect;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.EnchantingTableBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.fml.loading.FMLEnvironment;
+import org.kylepitcock.legacyconnector.api.LegacyEffects;
+import org.kylepitcock.legacyconnector.api.LegacyVersion;
+import org.kylepitcock.legacyconnector.api.LegacyWorlds;
+import org.kylepitcock.legacyconnector.extras.legacy.Mc;
 
 /** MOD-SPECIFIC: runtime side of the Shadow World fixes ({@code loader/.../compat/ports/ShadowWorldFixes}). */
 public final class ShadowWorldHooks {
@@ -51,19 +38,25 @@ public final class ShadowWorldHooks {
     private static volatile java.lang.reflect.Method spawnFx;
     private static volatile boolean spawnFxLooked;
 
+    private static final Mc MC = Mc.V1_7_10;
+    private static final String BLOCKS = "net.minecraft.init.Blocks";
+    private static final String ENTITY = "net.minecraft.entity.Entity";
+    private static final String LIVING = "net.minecraft.entity.EntityLivingBase";
+
     private ShadowWorldHooks() {}
 
     /** Desk: the 18-slot drawer drops too (breakBlock dropped everything else). */
-    public static void dropDrawer(World world, int x, int y, int z, Object tile) {
-        if (world == null || world.isRemote || !(tile instanceof IInventory inv)) return;
-        for (int i = 0; i < inv.getSizeInventory(); i++) {
-            ItemStack stack = inv.getStackInSlot(i);
-            if (stack == null || ItemStack.mcc$get$stackSize(stack) <= 0) continue;
-            inv.setInventorySlotContents(i, null);
-            double dx = world.rand.nextFloat() * 0.7 + 0.15, dy = world.rand.nextFloat() * 0.7 + 0.15, dz = world.rand.nextFloat() * 0.7 + 0.15;
-            EntityItem item = new EntityItem(world, x + dx, y + dy, z + dz, stack);
-            EntityItem.mcc$set$delayBeforeCanPickup(item, 10);
-            world.spawnEntityInWorld(item);
+    public static void dropDrawer(Object world, int x, int y, int z, Object tile) {
+        if (world == null || Mc.isRemote(world) || !MC.is(tile, "net.minecraft.inventory.IInventory")) return;
+        java.util.Random rand = (java.util.Random) Mc.get(world, "rand");
+        for (int i = 0; i < Mc.callInt(tile, "getSizeInventory"); i++) {
+            Object stack = Mc.call(tile, "getStackInSlot", i);
+            if (stack == null || Mc.count(stack) <= 0) continue;
+            Mc.call(tile, "setInventorySlotContents", i, null);
+            double dx = rand.nextFloat() * 0.7 + 0.15, dy = rand.nextFloat() * 0.7 + 0.15, dz = rand.nextFloat() * 0.7 + 0.15;
+            Object item = MC.make("net.minecraft.entity.item.EntityItem", world, x + dx, y + dy, z + dz, stack);
+            if (Mc.entity(item) instanceof ItemEntity modern) modern.setPickUpDelay(10); // delayBeforeCanPickup = 10
+            Mc.call(world, "spawnEntityInWorld", item);
         }
     }
 
@@ -71,8 +64,8 @@ public final class ShadowWorldHooks {
      * Gamandium rune: it takes up to 1 off the table's power, but never more than its share of the other shelves' power (a negative total
      * crashed the cost roll). Shelf rules are the table's own (BOOKSHELF_OFFSETS, a power transmitter in between).
      */
-    public static float gamandiumBonus(World world, int x, int y, int z) {
-        LevelAccessor level = world == null ? null : world.mcc$level();
+    public static float gamandiumBonus(Object world, int x, int y, int z) {
+        LevelAccessor level = level(world);
         if (level == null) return 0.0F;
         BlockPos rune = new BlockPos(x, y, z);
         net.minecraft.world.level.block.Block runeBlock = level.getBlockState(rune).getBlock();
@@ -97,31 +90,52 @@ public final class ShadowWorldHooks {
         return -1.0F;
     }
 
+    /**
+     * The level a legacy world stands for: a server level, or on the client the client's level; null for anything else (a world-generation
+     * region, a mod's proxy world).
+     */
+    private static Level level(Object world) {
+        if (world == null) return null;
+        Level level = MC.serverLevel(world);
+        if (level == null && FMLEnvironment.dist.isClient()) level = ClientSide.level(world);
+        return level;
+    }
+
+    /** Loaded on the client only (names the client's Minecraft class). */
+    private static final class ClientSide {
+        static Level level(Object world) {
+            Level client = net.minecraft.client.Minecraft.getInstance().level;
+            return client != null && LegacyWorlds.toLegacy(client, LegacyVersion.V1_7_10) == world ? client : null;
+        }
+    }
+
     private static boolean transmits(LevelAccessor level, BlockPos table, BlockPos offset) {
         return level.getBlockState(table.offset(offset.getX() / 2, offset.getY(), offset.getZ() / 2)).is(BlockTags.ENCHANTMENT_POWER_TRANSMITTER);
     }
 
     /** Shadow bush: the berry goes to the inventory on the server only (the client got a ghost berry). */
-    public static boolean serverAdd(InventoryPlayer inventory, ItemStack stack, World world) {
-        return world != null && !world.isRemote && inventory.addItemStackToInventory(stack);
+    public static boolean serverAdd(Object inventory, Object stack, Object world) {
+        return world != null && !Mc.isRemote(world) && Mc.callBool(inventory, "addItemStackToInventory", stack);
     }
 
     /** Weather toggler: its message is sent once, from the server. */
-    public static void serverChat(EntityPlayer player, IChatComponent message) {
-        World world = player == null ? null : player.mcc$world();
-        if (world != null && !world.isRemote) player.addChatMessage(message);
+    public static void serverChat(Object player, Object message) {
+        Entity modern = Mc.entity(player);
+        if (modern != null && !modern.level().isClientSide()) Mc.call(player, "addChatMessage", message);
     }
 
     /** Eye: no drop when a creative player breaks it. */
-    public static void eyeDrop(Block block, World world, int x, int y, int z, int meta, int fortune, EntityPlayer player) {
-        if (player != null && PlayerCapabilities.mcc$get$isCreativeMode(player.capabilities)) return;
-        block.dropBlockAsItem(world, x, y, z, meta, fortune);
+    public static void eyeDrop(Object block, Object world, int x, int y, int z, int meta, int fortune, Object player) {
+        if (player != null && Mc.creative(player)) return;
+        Mc.call(block, "dropBlockAsItem", world, x, y, z, meta, fortune);
     }
 
     /** Travelling dwarf menus stay open only while the dwarf lives and is within 8 blocks. */
-    public static boolean nearDwarf(Object dwarf, EntityPlayer player) {
-        if (!(dwarf instanceof EntityLivingBase living) || player == null || !living.isEntityAlive()) return false;
-        double dx = living.mcc$x() - player.mcc$x(), dy = living.mcc$y() - player.mcc$y(), dz = living.mcc$z() - player.mcc$z();
+    public static boolean nearDwarf(Object dwarf, Object player) {
+        if (!MC.is(dwarf, LIVING) || player == null || !Mc.callBool(dwarf, "isEntityAlive")) return false;
+        Entity living = Mc.entity(dwarf), p = Mc.entity(player);
+        if (living == null || p == null) return false;
+        double dx = living.getX() - p.getX(), dy = living.getY() - p.getY(), dz = living.getZ() - p.getZ();
         return dx * dx + dy * dy + dz * dz < 64.0;
     }
 
@@ -141,75 +155,81 @@ public final class ShadowWorldHooks {
     }
 
     /** Falling Angel Portal: it lands only on a replaceable block; otherwise it drops as an item (it overwrote the block). */
-    public static boolean placeOrDrop(World world, int x, int y, int z, Block block, int meta, int flags, Object falling) {
-        Block there = world.getBlock(x, y, z);
-        if (there == null || there.isReplaceable(world, x, y, z)) return world.setBlock(x, y, z, block, meta, flags);
-        if (falling instanceof Entity e && !world.isRemote) e.entityDropItem(new ItemStack(block, 1, block.damageDropped(meta)), 0.0F);
+    public static boolean placeOrDrop(Object world, int x, int y, int z, Object block, int meta, int flags, Object falling) {
+        Object there = Mc.call(world, "getBlock", x, y, z);
+        if (there == null || Mc.callBool(there, "isReplaceable", world, x, y, z)) return Mc.callBool(world, "setBlock", x, y, z, block, meta, flags);
+        if (MC.is(falling, ENTITY) && !Mc.isRemote(world)) {
+            Object drop = MC.make("net.minecraft.item.ItemStack", block, 1, Mc.callInt(block, "damageDropped", meta));
+            Mc.call(falling, "entityDropItem", drop, 0.0F);
+        }
         return false;
     }
 
     /** Blazure: it destroys only breakable blocks (bedrock, portal frames and command blocks have a negative hardness). */
-    public static boolean blazureDestroys(Block block, Object world, int x, int y, int z, Entity entity) {
-        return block.mcc$hardness() >= 0.0F && block.canEntityDestroy((legacyconnector.v1_7_10.net.minecraft.world.IBlockAccess) world, x, y, z, entity);
+    public static boolean blazureDestroys(Object block, Object world, int x, int y, int z, Object entity) {
+        return ((Number) Mc.get(block, "blockHardness")).floatValue() >= 0.0F && Mc.callBool(block, "canEntityDestroy", world, x, y, z, entity);
     }
 
     /** Blazure: a picked-up item stays when only part of it fit. */
-    public static void pickedUp(EntityItem item) {
-        ItemStack stack = item.getEntityItem();
-        if (stack != null && ItemStack.mcc$get$stackSize(stack) > 0) item.setEntityItemStack(stack);
-        else item.setDead();
+    public static void pickedUp(Object item) {
+        Object stack = Mc.call(item, "getEntityItem");
+        if (stack != null && Mc.count(stack) > 0) Mc.call(item, "setEntityItemStack", stack);
+        else Mc.call(item, "setDead");
     }
 
     /** Blazure's summoned skeleton: its target is the Blazure's target when that is a living creature, else whoever hurt the Blazure. */
-    public static EntityLivingBase livingTarget(Entity target, Object self) {
-        if (target instanceof EntityLivingBase living) return living;
-        return self instanceof EntityLivingBase blazure ? blazure.getAITarget() : null;
+    public static Object livingTarget(Object target, Object self) {
+        if (MC.is(target, LIVING)) return target;
+        return MC.is(self, LIVING) ? Mc.call(self, "getAITarget") : null;
     }
 
     /** An int tag, or {@code fallback} when the tag lacks the key (a summoned entity). */
-    public static int intOr(NBTTagCompound tag, String key, int fallback) {
-        return tag != null && tag.hasKey(key) ? tag.getInteger(key) : fallback;
+    public static int intOr(Object tag, String key, int fallback) {
+        return tag != null && Mc.callBool(tag, "hasKey", key) ? Mc.callInt(tag, "getInteger", key) : fallback;
     }
 
     /** Crossbow bolt: an arrow hit caused by its shooter (it was DamageSource.generic: no retaliation, kill credit or drops). */
-    public static DamageSource boltSource(Entity bolt, Entity shooter) {
-        return new EntityDamageSourceIndirect("arrow", bolt, shooter == null ? bolt : shooter).setProjectile();
+    public static Object boltSource(Object bolt, Object shooter) {
+        return Mc.call(MC.make("net.minecraft.util.EntityDamageSourceIndirect", "arrow", bolt, shooter == null ? bolt : shooter), "setProjectile");
     }
 
     /** Crossbow bolt: a burning bolt sets its target alight, as EntityArrow does. */
-    public static boolean boltHit(Entity target, DamageSource source, float damage, Object bolt) {
-        if (bolt instanceof Entity b && b.isBurning() && !(target instanceof EntityEnderman)) target.setFire(5);
-        return target.attackEntityFrom(source, damage);
+    public static boolean boltHit(Object target, Object source, float damage, Object bolt) {
+        if (MC.is(bolt, ENTITY) && Mc.callBool(bolt, "isBurning") && !MC.is(target, "net.minecraft.entity.monster.EntityEnderman")) {
+            Mc.call(target, "setFire", 5);
+        }
+        return Mc.callBool(target, "attackEntityFrom", source, damage);
     }
 
     /** Cookie Pet: the owner toggles sitting unless holding a Golden Cookie, which feeds the pet instead. */
-    public static boolean ownerToggles(EntityTameable pet, EntityLivingBase player, Item goldenCookie) {
-        if (!pet.func_152114_e(player)) return false;
-        ItemStack held = player.getHeldItem();
-        return held == null || goldenCookie == null || held.getItem() != goldenCookie;
+    public static boolean ownerToggles(Object pet, Object player, Object goldenCookie) {
+        if (!Mc.callBool(pet, "func_152114_e", player)) return false;
+        Object held = Mc.call(player, "getHeldItem");
+        return held == null || goldenCookie == null || Mc.item(held) != goldenCookie;
     }
 
     /** Shadow Bucket: the filled bucket goes to the inventory or is dropped like a vanilla bucket (the fluid was lost). */
-    public static boolean giveOrDrop(InventoryPlayer inventory, ItemStack filled) {
-        if (!inventory.addItemStackToInventory(filled) && inventory.player != null) inventory.player.dropPlayerItemWithRandomChoice(filled, false);
+    public static boolean giveOrDrop(Object inventory, Object filled) {
+        Object player = Mc.get(inventory, "player");
+        if (!Mc.callBool(inventory, "addItemStackToInventory", filled) && player != null) Mc.call(player, "dropPlayerItemWithRandomChoice", filled, false);
         return true;
     }
 
     /** Shadow hoes: vanilla grass and dirt count as soil too. */
-    public static Block matchSoil(Block shadowGrass, Block found) {
-        return found == Blocks.grass || found == Blocks.dirt ? found : shadowGrass;
+    public static Object matchSoil(Object shadowGrass, Object found) {
+        return found == MC.stat(BLOCKS, "grass") || found == MC.stat(BLOCKS, "dirt") ? found : shadowGrass;
     }
 
     /** Shadow hoes: vanilla soil becomes farmland, Shadow soil Shadowfield. */
-    public static Block tilledFor(Block shadowfield, Block found) {
-        return found == Blocks.grass || found == Blocks.dirt ? Blocks.farmland : shadowfield;
+    public static Object tilledFor(Object shadowfield, Object found) {
+        return found == MC.stat(BLOCKS, "grass") || found == MC.stat(BLOCKS, "dirt") ? MC.stat(BLOCKS, "farmland") : shadowfield;
     }
 
     /** Diary on death: it is kept in the inventory (for onPlayerClone) and taken out of the drops (each death duplicated it). */
-    public static boolean keepDiary(InventoryPlayer inventory, ItemStack diary, Object drop) {
+    public static boolean keepDiary(Object inventory, Object diary, Object drop) {
         if (diary == null) return false;
-        boolean kept = inventory.addItemStackToInventory(diary.copy());
-        if (kept && drop instanceof EntityItem item && item.mcc$entity() instanceof net.minecraft.world.entity.item.ItemEntity entity) {
+        boolean kept = Mc.callBool(inventory, "addItemStackToInventory", Mc.call(diary, "copy"));
+        if (kept && MC.is(drop, "net.minecraft.entity.item.EntityItem") && Mc.entity(drop) instanceof ItemEntity entity) {
             entity.setItem(net.minecraft.world.item.ItemStack.EMPTY);
         }
         return kept;
@@ -219,30 +239,33 @@ public final class ShadowWorldHooks {
      * Respawn over a quicksilver sea: the scan goes down through air and treats the quicksilver surface (air above) like air, so the
      * mod's quicksilver check below it runs; any other block ends the scan.
      */
-    public static Block respawnScan(World world, int x, int y, int z, Block quicksilver) {
-        Block block = world.getBlock(x, y, z);
-        if (block == Blocks.air) return Blocks.air;
-        if (block == quicksilver && world.isAirBlock(x, y + 1, z)) return Blocks.air;
+    public static Object respawnScan(Object world, int x, int y, int z, Object quicksilver) {
+        Object block = Mc.call(world, "getBlock", x, y, z);
+        Object air = MC.stat(BLOCKS, "air");
+        if (block == air) return air;
+        if (block == quicksilver && Mc.callBool(world, "isAirBlock", x, y + 1, z)) return air;
         return block;
     }
 
     /** Shadow and Cookie saplings: the bone meal that grew the tree is used up (the event was never marked handled). */
     public static void allow(Object event) {
-        if (event instanceof Event e) e.setResult(Event.Result.ALLOW);
+        if (MC.is(event, "cpw.mods.fml.common.eventhandler.Event")) {
+            Mc.call(event, "setResult", MC.stat("cpw.mods.fml.common.eventhandler.Event$Result", "ALLOW"));
+        }
     }
 
     /** Frozen creatures: the potion colour the ice check reads, from the creature's effects (freeze among others counts too). */
     public static int iceColor(Object living) {
-        if (!(living instanceof Entity e) || !(e.mcc$entity() instanceof LivingEntity l)) return 0;
-        Potion freeze = null;
-        for (Potion p : Potion.potionTypes) {
-            if (p != null && p.getLiquidColor() == FREEZE_COLOR) {
+        if (!MC.is(living, ENTITY) || !(Mc.entity(living) instanceof LivingEntity l)) return 0;
+        Object freeze = null;
+        for (Object p : (Object[]) MC.stat("net.minecraft.potion.Potion", "potionTypes")) {
+            if (p != null && Mc.callInt(p, "getLiquidColor") == FREEZE_COLOR) {
                 freeze = p;
                 break;
             }
         }
         if (freeze == null) return 0;
-        Holder<MobEffect> effect = org.kylepitcock.legacyconnector.api.LegacyEffects.byLegacyId(freeze.id, org.kylepitcock.legacyconnector.api.LegacyVersion.V1_7_10);
+        Holder<MobEffect> effect = LegacyEffects.byLegacyId(Mc.getInt(freeze, "id"), LegacyVersion.V1_7_10);
         if (effect == null) return 0;
         if (l.hasEffect(effect)) return FREEZE_COLOR;
         EntityDataAccessor<List<ParticleOptions>> accessor = particlesAccessor();
@@ -284,30 +307,45 @@ public final class ShadowWorldHooks {
      * input, so it always flew forward). With no forward input it keeps the level-flight vertical damping and sinks slowly; strafing is
      * left to the caller. Otherwise 1.7.10's formula: pitch sets the climb, the climb speed adds to the push. Returns the forward input.
      */
-    public static float pigRidden(Object pig, EntityLivingBase rider) {
-        if (!(pig instanceof Entity p) || rider == null) return 0.0F;
-        double motionY = Entity.mcc$get$motionY(p);
-        float forward = EntityLivingBase.mcc$get$moveForward(rider);
+    public static float pigRidden(Object pig, Object rider) {
+        // motionY, moveForward and rotationPitch are the modern entities' movement, forward input and pitch
+        if (!MC.is(pig, ENTITY) || !(Mc.entity(pig) instanceof Entity p) || !(Mc.entity(rider) instanceof LivingEntity r)) return 0.0F;
+        double motionY = p.getDeltaMovement().y;
+        float forward = r.zza;
         if (!(forward > 0.0F)) {
-            Entity.mcc$set$motionY(p, motionY * 0.5890000000043603 - 0.01F);
+            setMotionY(p, motionY * 0.5890000000043603 - 0.01F);
             return 0.0F;
         }
         float push = forward * 5.0F;
-        float pitch = Entity.mcc$get$rotationPitch(rider);
+        float pitch = r.getXRot();
         double climb = pitch > 20.0F || pitch < -20.0F ? pitch * -0.00154505806 * push : motionY * 0.5890000000043603;
         push = (float) (push + Math.abs(climb) * 100000.0);
-        Entity.mcc$set$motionY(p, climb - 0.01F);
+        setMotionY(p, climb - 0.01F);
         return (float) (push + 0.52583);
+    }
+
+    /** A legacy {@code motionY} write: the vertical movement, marked changed for the clients (as the layer does for any entity but a player). */
+    private static void setMotionY(Entity e, double v) {
+        Vec3 m = e.getDeltaMovement();
+        e.setDeltaMovement(m.x, v, m.z);
+        if (!(e instanceof net.minecraft.server.level.ServerPlayer)) e.hurtMarked = true;
     }
 
     /**
      * Chair: the box searched for the chair's seat entity. Clicking the back (a block with a zero box) searched an empty box, so it never
      * seated anyone; it gets the seat's cell. A click on the seat keeps the seat's own box.
      */
-    public static AxisAlignedBB chairSeatBox(Block self, World world, int x, int y, int z) {
-        AxisAlignedBB box = self.getCollisionBoundingBoxFromPool(world, x, y, z);
-        if (box != null && box.maxX > box.minX && box.maxY > box.minY && box.maxZ > box.minZ) return box;
-        return AxisAlignedBB.getBoundingBox(x, y, z, x + 1, y + 1, z + 1);
+    public static Object chairSeatBox(Object self, Object world, int x, int y, int z) {
+        Object box = Mc.call(self, "getCollisionBoundingBoxFromPool", world, x, y, z);
+        if (box != null && coord(box, "maxX") > coord(box, "minX") && coord(box, "maxY") > coord(box, "minY") && coord(box, "maxZ") > coord(box, "minZ")) {
+            return box;
+        }
+        return MC.callStatic("net.minecraft.util.AxisAlignedBB", "getBoundingBox", (double) x, (double) y, (double) z, (double) (x + 1), (double) (y + 1),
+                (double) (z + 1));
+    }
+
+    private static double coord(Object box, String field) {
+        return ((Number) Mc.get(box, field)).doubleValue();
     }
 
     /**
@@ -316,11 +354,11 @@ public final class ShadowWorldHooks {
      * calling entity or world.
      */
     public static Object shadowFx(String name, double x, double y, double z, double vx, double vy, double vz, Object context) {
-        World world = context instanceof World w ? w : context instanceof Entity e ? e.mcc$world() : null;
+        Object world = MC.is(context, "net.minecraft.world.World") ? context : MC.is(context, ENTITY) ? MC.worldOf(context) : null;
         if (world == null || name == null) return null;
-        if (world.isRemote) {
+        if (Mc.isRemote(world)) {
             clientFx(name, x, y, z, vx, vy, vz);
-        } else if (world.mcc$liveLevel() instanceof net.minecraft.server.level.ServerLevel level) {
+        } else if (MC.serverLevel(world) instanceof net.minecraft.server.level.ServerLevel level) {
             PortFx.send(level, FX_KEY, name, x, y, z, vx, vy, vz);
         }
         return null;
@@ -374,7 +412,8 @@ public final class ShadowWorldHooks {
      * which gives them their {@code c:} item and block tags. Called at the start of the mod's init, after preInit made them.
      */
     public static void ore(String name, Object content) {
-        if (content instanceof Block b) OreDictionary.registerOre(name, b);
-        else if (content instanceof Item i) OreDictionary.registerOre(name, i);
+        if (MC.is(content, "net.minecraft.block.Block") || MC.is(content, "net.minecraft.item.Item")) {
+            MC.callStatic("net.minecraftforge.oredict.OreDictionary", "registerOre", name, content);
+        }
     }
 }

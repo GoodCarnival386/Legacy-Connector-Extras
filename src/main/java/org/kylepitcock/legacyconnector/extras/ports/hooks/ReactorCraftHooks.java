@@ -11,13 +11,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
-import legacyconnector.v1_7_10.net.minecraft.entity.Entity;
-import legacyconnector.v1_7_10.net.minecraft.tileentity.TileEntity;
-import legacyconnector.v1_7_10.net.minecraft.world.World;
+import org.kylepitcock.legacyconnector.extras.legacy.Mc;
 
 /** MOD-SPECIFIC: runtime side of the ReactorCraft fixes ({@code loader/.../compat/ports/ReactorCraftFixes}). */
 public final class ReactorCraftHooks {
     private static final String CONTROL_ROD = "Reika.ReactorCraft.TileEntities.Fission.TileEntityControlRod";
+
+    private static final Mc MC = Mc.V1_7_10;
 
     private ReactorCraftHooks() {}
 
@@ -53,9 +53,10 @@ public final class ReactorCraftHooks {
      * beds found and reused for 2 seconds, as in the hand port.
      */
     public static int pebbleSize(Object bed) {
-        if (!(bed instanceof TileEntity te) || te.worldObj == null) return 1;
-        World world = te.worldObj;
-        long now = world.getTotalWorldTime();
+        if (!MC.is(bed, "net.minecraft.tileentity.TileEntity") || Mc.get(bed, "worldObj") == null) return 1;
+        Object world = Mc.get(bed, "worldObj");
+        int bx = Mc.getInt(bed, "xCoord"), by = Mc.getInt(bed, "yCoord"), bz = Mc.getInt(bed, "zCoord");
+        long now = ((Number) Mc.call(world, "getTotalWorldTime")).longValue();
         synchronized (PEBBLE_SIZES) {
             Size s = PEBBLE_SIZES.get(bed);
             if (s != null && now - s.time >= 0 && now - s.time < 40) return s.beds;
@@ -64,18 +65,18 @@ public final class ReactorCraftHooks {
         Set<Long> seen = new HashSet<>();
         ArrayDeque<int[]> open = new ArrayDeque<>();
         List<Object> found = new ArrayList<>();
-        open.add(new int[] {te.xCoord, te.yCoord, te.zCoord});
-        seen.add(key(te.xCoord, te.yCoord, te.zCoord));
+        open.add(new int[] {bx, by, bz});
+        seen.add(key(bx, by, bz));
         while (!open.isEmpty() && found.size() < 1024) {
             int[] p = open.poll();
-            TileEntity at = p[0] == te.xCoord && p[1] == te.yCoord && p[2] == te.zCoord ? te : world.getTileEntity(p[0], p[1], p[2]);
+            Object at = p[0] == bx && p[1] == by && p[2] == bz ? bed : Mc.call(world, "getTileEntity", p[0], p[1], p[2]);
             if (at == null || at.getClass() != type) continue;
             found.add(at);
             for (int dx = -3; dx <= 3; dx++) {
                 for (int dy = -3; dy <= 3; dy++) {
                     for (int dz = -3; dz <= 3; dz++) {
                         int x = p[0] + dx, y = p[1] + dy, z = p[2] + dz;
-                        if (seen.add(key(x, y, z)) && world.blockExists(x, y, z)) open.add(new int[] {x, y, z});
+                        if (seen.add(key(x, y, z)) && Mc.callBool(world, "blockExists", x, y, z)) open.add(new int[] {x, y, z});
                     }
                 }
             }
@@ -98,14 +99,14 @@ public final class ReactorCraftHooks {
      * server's copy kept rods that had been broken or unloaded (SCRAM and the retract-all button crashed on them). Null when the layout has no
      * rod there or the rod is gone; when no world can be found (a client asking for a layout without a world) the cached value is kept.
      */
-    public static Object liveRod(Object cache, Object loc, World world) {
+    public static Object liveRod(Object cache, Object loc, Object world) {
         if (cache == null || loc == null) return null;
         if (!Boolean.TRUE.equals(Reflect.invoke(cache, "containsKey", new Class<?>[] {loc.getClass()}, loc))) return null;
-        World w = world != null ? world : (World) Reflect.invoke(loc, "getWorld", new Class<?>[0]);
+        Object w = world != null ? world : Reflect.invoke(loc, "getWorld", new Class<?>[0]);
         if (w == null) return Reflect.invoke(cache, "get", new Class<?>[] {loc.getClass()}, loc);
         int x = (Integer) Reflect.get(loc, "xCoord"), y = (Integer) Reflect.get(loc, "yCoord"), z = (Integer) Reflect.get(loc, "zCoord");
-        if (!w.blockExists(x, y, z)) return null;
-        TileEntity te = w.getTileEntity(x, y, z);
+        if (!Mc.callBool(w, "blockExists", x, y, z)) return null;
+        Object te = Mc.call(w, "getTileEntity", x, y, z);
         return isControlRod(te) ? te : null;
     }
 
@@ -144,9 +145,9 @@ public final class ReactorCraftHooks {
      * agreed with. The original method was renamed {@code mcc$applyEffects}.
      */
     public static boolean applyEffects(Object self, Object entity, Object intensity) {
-        if (!(entity instanceof Entity e)) return false;
-        World w = Entity.mcc$get$worldObj(e);
-        if (w == null || w.isRemote) return false;
+        if (!MC.is(entity, "net.minecraft.entity.Entity")) return false;
+        net.minecraft.world.entity.Entity e = Mc.entity(entity); // its worldObj: the level of the modern entity
+        if (e == null || e.level().isClientSide()) return false;
         return Boolean.TRUE.equals(Reflect.invoke(self, "mcc$applyEffects", params(self), entity, intensity));
     }
 
